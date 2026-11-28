@@ -1,0 +1,172 @@
+# XtoGram — recalibrated UI and Advanced Editor backlog
+
+Last reviewed: 2026-11-27
+
+Status legend
+- DONE: implemented and type-checked; still needs normal device regression testing.
+- PARTIAL: code exists, but the whole intended experience or acceptance criteria are not complete.
+- TODO: not implemented.
+
+## What is in the code now
+
+### Rendering and data fixes
+- DONE: invalid Twitter-style timestamps are parsed manually on the client; invalid/unparseable values render no timestamp instead of `Invalid Date`.
+- DONE: backend normalizes several timestamp-field variants and author whitespace.
+- DONE: compact author and quote headers measure their text instead of using a fixed short height. This addresses names/handles wrapping into the next row.
+- DONE: thumbnail samples use bundled local images, including image-bearing quoted tweets.
+
+### Thumbnail generation
+- PARTIAL: templates and element variants are rendered through the real Skia scene renderer and cached.
+- PARTIAL: the generator now mounts its hidden canvas in the Android render window, has a queue timeout, and uses new cache keys to discard blank old snapshots.
+- TODO: device-verify every template and every element variant on guest and signed-in accounts. Confirm no black/blank thumbnail survives a cold app start.
+- DONE IN CODE: home template cards and Advanced Edit template/variant cards show “Tap to retry” after a generation failure rather than spinning forever.
+
+### Home preview and pages
+- PARTIAL: generated home layout measures the available stage; the single-card preview uses that height to fit rather than repeatedly shrinking.
+- PARTIAL: PagePager is horizontally paged and clips neighboring pages; it has dots and a page count.
+- DONE: an isolated single-tweet page no longer draws a conversation rail.
+- TODO: device-check fit behavior for every frame preset, short cards, long cards, threads, replies, keyboard-open state, and rotation.
+
+### Advanced Edit screen
+- DONE IN CODE: the non-carousel editor now has a display-only preview, template/variant pickers, Hide/Restore, Reset, Undo, reorder, part visibility, and bounded adjustment controls.
+- DONE IN CODE: legacy free-positioning mutations are disabled behind `LEGACY_FREEFORM_EDITOR_ENABLED = false`.
+- TODO: device-test the complete non-carousel editor on short/tall phones and single, quote, and reply content.
+- PARTIAL: the old drag/resize overlay is no longer mounted by the screen.
+- PARTIAL: screen now has template strip, display-only fitted preview, explicit element chips, and variant thumbnails.
+- PARTIAL: guests can inspect element/variant thumbnails; applying a variant is still gated.
+- TODO: establish the adjustment store and the new editor’s functional controls (hide/restore, reset, variant persistence across template/shape switches).
+- DONE IN CODE: legacy free-positioning mutations and the legacy overlay/drag modules are explicitly disabled behind `LEGACY_FREEFORM_EDITOR_ENABLED = false`.
+
+## Immediate UI repair work (do before new editor capabilities)
+
+### 1. Home preview spacing and frame consistency — PARTIAL, highest priority
+Problem observed: options/action controls feel cramped while empty space remains below; frames look oversized for short cards and inconsistent between single cards, replies, and threads.
+
+Acceptance:
+- DONE IN CODE: single-card preview measures the actual Frame and action-row heights before allocating space to the card/frame; Custom frame controls no longer overlap or squeeze the preview.
+- One coherent vertical rhythm across compact hero, Content chip, preview, frame controls, and actions.
+- Single cards, replies, and threads use the same frame language and sensible fit rules.
+- Card content is never clipped by the preview or action row.
+- Short cards do not float in a huge empty frame unless the selected social preset specifically requires it.
+
+Likely files: `app/(tabs)/home.tsx`, `components/tweet/CardResult.tsx`, `components/tweet/CardOptions.tsx`, `components/tweet/HomeHero.tsx`.
+
+### Docked sheet preview safe-area fit — PARTIAL, high priority
+- DONE IN CODE: docked card and carousel previews now receive the actual vertical room above the collapsed sheet and shrink on short phones instead of extending behind the app bar.
+- TODO: device-check portrait screens from compact Android sizes through tall iPhones, with and without a notch, and with the sheet both collapsed and expanded.
+
+### 2. Carousel and conversation presentation — PARTIAL, highest priority
+Problem observed: threads/replies can look like a giant dark frame with small content; rails can run through visually empty space; the carousel lacks a strong “swipeable series” identity.
+
+Acceptance:
+- DONE IN CODE: page viewport has a distinct surface and consistent rounded shell.
+- DONE IN CODE: page indicator includes dots, current count, and a “Swipe” affordance; pager gets dedicated vertical room and is centered above actions.
+- Conversation rail begins/ends at real avatar geometry and never implies an absent continuation.
+- Series pages use a deliberate surface treatment, not dark-on-dark accidental framing.
+- A one-word reply on its own page remains intentional and visually balanced.
+
+Likely files: `components/tweet/scene/PagePager.tsx`, `PageRenderer.tsx`, `app/(tabs)/home.tsx`, planner/rail helpers.
+
+### 3. Advanced Edit polish — TODO, high priority
+Problem observed: top template strip, selection row, and lower picker need device-level spacing refinement; sheet/preview clipping must stay fixed under all sheet positions.
+
+Acceptance:
+- DONE IN CODE: the properties panel has a bounded height and scrolls internally, keeping the display-only preview visible and all controls reachable on short phones.
+- No status-bar or sheet clipping.
+- Template and element strips remain readable at narrow phone widths.
+- Preview has no dead vertical space and remains obviously display-only.
+- Variant cards feel like previews, not loading tiles; failures have an actionable retry state.
+
+Likely files: `app/edit-advanced.tsx`, thumbnail hooks/provider, `components/tweet/editSheet/EditSheet.tsx`.
+
+### 4. Loading/interactivity guard for content changes — PARTIAL
+Problem observed: changing selected tweets in thread/reply takes time with no clear in-progress state and interactions remain possible.
+
+Acceptance:
+- DONE IN CODE: planning overlay has an explicit “Updating cards…” label and is painted before selection changes.
+- DONE IN CODE: tweet rows, edit buttons, quote switches, and layout controls are disabled while planning.
+- Overlay clears reliably on success and on planner errors.
+
+Likely files: `context/CardContext.tsx`, `ContentTab.tsx`, `home.tsx`.
+
+## Advanced Editor v1 implementation plan
+
+### Saved user templates — DONE IN CODE
+- Signed-in users can save up to 30 named appearance snapshots, apply them to new content, and delete them from Templates → Your templates.
+- Home only shows Save template after supported style changes; the save sheet supports Save as new, Update existing, and Delete. Profile also lists, opens, and deletes saved templates.
+- Saved snapshots include the base template, card/frame geometry and colors, font and flow adjustments, variants, visibility, and per-part choices.
+- Tweet content, tweet media, and device-local image URIs are excluded. Applying a Photo Quote template asks the user to add a photo again.
+
+### Foundation / adjustment model — PARTIAL
+- DONE IN CODE: React Context `adjustments` store is separate from templates and text overrides.
+- DONE IN CODE: schema includes variant plus hidden, flow/order/size/alignment/text fields, and future placement/absolute fields.
+- DONE IN CODE: `setAdjust`, `resetAdjust(id)`, and `resetAllAdjustments` exist.
+- DONE IN CODE: hidden adjustments flow through layout, single-card renderer, docked preview, planner, splitter, pages, and series export.
+- DONE IN CODE: adjustments do not live in templates, so template/content-shape replacement does not clear them.
+- TODO: send applicable adjustment values into thumbnail cache/render keys once controls other than hide are implemented.
+
+### Basic editor controls — PARTIAL
+- DONE IN CODE: Hide/Restore, Reset element, and Reset all are available in Advanced Edit.
+- DONE IN CODE: Undo restores the previous adjustment snapshot (up to 30 editor actions).
+- Reset selected element / reset all.
+- DONE IN CODE: variant selection uses a separate adjustment overlay rather than mutating templates.
+- Keep old free-positioning code unavailable to normal users behind a flag.
+
+### Limits, alignment, and text sizing — TODO
+- DONE IN CODE: pure clamp and nudge-limit helpers keep final rects inside card bounds.
+- DONE IN CODE: smooth X/Y nudge controls commit on release; their thumb/value update locally during a gesture rather than forcing Context updates on every move.
+- DONE IN CODE: width and left/center/right alignment use bounded, content-type-aware flow widths and re-measure/re-plan cards.
+- DONE IN CODE: media height and body-text font scale are bounded sliders; both alter real measured layout before rendering.
+- Make text variants honor width, font scale, and alignment; re-plan pages after changes.
+
+### Reorder and per-part visibility — DONE IN CODE
+- DONE IN CODE: up/down flow ordering is a template-independent adjustment; all pages and exports re-measure in that order.
+- DONE IN CODE: all current author and engagement variants declare selectable parts; hiding all engagement parts removes its row.
+- DONE IN CODE: hiding an author avatar removes the conversation rail.
+- DONE IN CODE: stacked author also exposes Avatar, Name, and Handle & time; all current author variants collapse hidden parts.
+- Future variants must declare their own meaningful parts when added.
+
+### Guidelines and drag-to-nudge — TODO
+- Shared snapping core first; use frame snapping, then slider guides, then drag-to-nudge.
+- Decide whether `expo-haptics` is worth a native dependency before adding it.
+- Fix TransformableView pivot/reset/memoization/disposal items as part of this work.
+
+### Series editing — TODO
+- Deferred by product decision: carousel pencil shows “Advanced Editor is not supported for carousels yet.”
+- One adjustment set applies across all pages.
+- Page switcher in Advanced Edit and export parity verification.
+
+### Global fonts — PARTIAL
+- DONE IN CODE: bundled, OFL-licensed Inter, DM Sans, Space Grotesk, Playfair Display, Caveat, and Bangers are registered with Skia. Advanced Edit applies the selected family to the Text element and re-measures cards/pages before revealing the preview.
+- DONE IN CODE: Noto Sans Devanagari is bundled as a glyph fallback after the selected display font, so Hindi/Devanagari text is measured and rendered safely.
+- TODO: emoji fallback and, if editable thumbnail previews are added, include the selected font in their cache keys.
+
+### Photo behind text — PARTIAL
+- DONE IN CODE: the `Photo Quote` template is a borderless 4:5 card with a user-selected photo backdrop, readable scrim, and vertically centered quote text. It is deliberately limited to single original tweets.
+- TODO: define a general element-layer model if photo backgrounds should work with arbitrary templates, conversation stacks, quote embeds, and carousel pages.
+
+## Deferred / out of scope
+- Absolute-positioned canvas editing.
+- Build-with-AI positioning.
+- Multi-file share.
+- Carousel background images.
+- Continued marker.
+
+## Recent implementation notes
+
+- Carousel presentation: removed the extra dark pager frame around dark pages; sparse carousel pages now use a restrained top bias rather than dead-centre placement.
+- Home spacing: generated result uses consistent 16px rhythm around hero, Content chip, preview, and docked sheet; single tweet cards now render square-cornered while outer frames remain independent.
+- Card readiness: a large loader now covers provisional single-card sizing and reveals the preview only after Skia layout settles; unframed carousel pages share the square-cornered surface treatment.
+- Result sizing: single cards and carousel pages now share the same height-aware screen-width budget, preventing horizontal jumps when content changes shape.
+- Home stage balance: single-card results now center in the same preview stage treatment used by carousel pages, avoiding unused space collecting beneath controls.
+- Frame controls: increased separation between the Frame toggle and preset group, with slightly taller preset chips for less cramped touch targets.
+- Conversation rails: rails now connect only visible adjacent avatars on the same page, with no dangling line toward an empty page edge.
+- Carousel affordance: edge chevrons now indicate when previous/next pages are available, alongside dots and count.
+
+## Suggested working order
+1. Home frame spacing and single/reply/thread visual consistency.
+2. Carousel/reply rail and page affordance.
+3. Thumbnail device verification and retry UI if needed.
+4. Content-change planning overlay.
+5. Advanced Edit visual polish.
+6. Adjustment-model foundation, then editor features in the agreed iteration order.

@@ -1,3 +1,4 @@
+import { withTextColor } from './adjustments';
 import { memo, useEffect } from "react";
 import { Canvas, Group, Rect, useCanvasRef } from "@shopify/react-native-skia";
 import { useTweetFonts } from "../skia/fonts";
@@ -28,24 +29,20 @@ const RAIL_GAP = 10;   // breathing room between the line and the avatar
 // Where an item's avatar sits, or null if its author block has no left-hand avatar.
 function avatarOf(item: StackItem) {
   const el = item.layout.positioned.find((p) => p.element.type === "authorBlock");
-  if (!el) return null;
+  if (!el || el.hiddenParts?.includes('avatar')) return null;
   const size = el.element.variant === "compact" ? COMPACT_AVATAR_SIZE : el.element.variant === "default" ? AVATAR_SIZE : null;
   if (!size) return null;
-  return { cx: el.x + size / 2, top: item.y + el.y, bottom: item.y + el.y + size };
+  return { cx: el.x + (el.contentOffset ?? 0) + size / 2, top: item.y + el.y, bottom: item.y + el.y + size };
 }
 
 function Rail({ page, offsetY, color }: { page: Page; offsetY: number; color: string }) {
   const avatars = page.items.map(avatarOf);
-  const pageTop = -offsetY;
-  const pageBottom = PAGE_HEIGHT / page.scale - offsetY;
   const segments: { x: number; y1: number; y2: number }[] = [];
 
   avatars.forEach((a, i) => {
     if (!a) return;
     const next = avatars[i + 1];
     if (next) segments.push({ x: a.cx, y1: a.bottom + RAIL_GAP, y2: next.top - RAIL_GAP });
-    if (i === 0 && page.railTop) segments.push({ x: a.cx, y1: pageTop, y2: a.top - RAIL_GAP });
-    if (i === avatars.length - 1 && page.railBottom) segments.push({ x: a.cx, y1: a.bottom + RAIL_GAP, y2: pageBottom });
   });
 
   return (
@@ -74,30 +71,38 @@ export const PageRenderer = memo(function PageRenderer({ page, template, width, 
 
   const k = width / PAGE_WIDTH;
   const height = PAGE_HEIGHT * k;
-  // Content shorter than the page is centered (in layout units).
-  const offsetY = Math.max(0, (PAGE_HEIGHT / page.scale - page.contentHeight) / 2);
+  // Centre the measured stack in both the preview and the exported page.
+  const availableVerticalSpace = Math.max(0, PAGE_HEIGHT / page.scale - page.contentHeight);
+  const offsetY = availableVerticalSpace / 2;
 
   return (
     <Canvas ref={canvasRef} style={{ width, height }}>
       <Rect x={0} y={0} width={width} height={height} color={pageColor ?? template.palette.cardSurface} />
       <Group transform={[{ scale: k * page.scale }]}>
         <Group transform={[{ translateY: offsetY }]}>
-          {template.rail && <Rail page={page} offsetY={offsetY} color={template.palette.textMuted} />}
+          {template.rail && page.items.length > 1 && <Rail page={page} offsetY={offsetY} color={template.palette.textMuted} />}
+          {page.items.slice(1).map(item => <Rect key={'divider-' + item.tweet.id} x={item.layout.positioned[0]?.x ?? PADDING}
+            y={item.y - 17} width={PAGE_WIDTH / page.scale - 2 * (item.layout.positioned[0]?.x ?? PADDING)}
+            height={2} color={template.palette.accent} opacity={0.32} />)}
           {page.items.map((item) =>
-            item.layout.positioned.map(({ element, x, y, width: w, height: h, data }) => {
+            item.layout.positioned.map(({ element, x, y, width: w, height: h, data, fontScale, fontFamily, hiddenParts, textColor, contentAlign, contentOffset = 0 }) => {
               const variant = elementRegistry[element.type][element.variant];
               if (!variant) return null;
               return (
                 <variant.Render
                   key={`${item.tweet.id}-${element.id}`}
                   data={data}
-                  x={x}
+                  contentAlign={contentAlign}
+                  x={x + contentOffset}
                   y={item.y + y}
                   width={w}
                   height={h}
-                  palette={template.palette}
+                  palette={withTextColor(template.palette, textColor)}
                   style={element.style}
                   fontMgr={fontMgr}
+                  fontScale={fontScale}
+                  fontFamily={fontFamily}
+                  hiddenParts={hiddenParts}
                 />
               );
             }),
@@ -106,7 +111,7 @@ export const PageRenderer = memo(function PageRenderer({ page, template, width, 
       </Group>
       {mark && (
         <Group transform={[{ scale: k }]}>
-          <TweetText paragraph={mark.paragraph} x={PAGE_WIDTH - PADDING - mark.width} y={PAGE_HEIGHT - 24 - mark.height} width={mark.width} />
+          <TweetText paragraph={mark.paragraph} x={PAGE_WIDTH - PADDING - mark.width} y={PAGE_HEIGHT - 24 - mark.height} width={200} />
         </Group>
       )}
     </Canvas>

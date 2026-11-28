@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo } from "react";
-import { Blur, Canvas, Group, Image as SkiaImage, RoundedRect, useCanvasRef, useImage } from "@shopify/react-native-skia";
+import { withTextColor } from './adjustments';
+import { Blur, Canvas, Group, Image as SkiaImage, Rect, RoundedRect, useCanvasRef, useImage } from "@shopify/react-native-skia";
 import { useTweetFonts } from "../skia/fonts";
 import { CARD_WIDTH, CARD_RADIUS } from "../skia/layout";
 import { elementRegistry } from "./registry";
@@ -11,6 +12,7 @@ import { buildSimpleParagraph } from "../skia/paragraphs";
 import { TweetText } from "../skia/TweetText";
 import { FONT_WEIGHT_REGULAR } from "../skia/fonts";
 import { hasEdits } from "../../../utils/conversation";
+import type { ElementAdjustments } from './adjustments';
 
 type Props = {
   tweet: Tweet;
@@ -18,12 +20,14 @@ type Props = {
   canvasRef: ReturnType<typeof useCanvasRef>;
   onHeightComputed?: (height: number) => void;
   onLayoutComputed?: (layout: ComputedLayout) => void;
+  transparentCard?: boolean;
   cardColorOverride?: string;
   cardRadius?: number;
   cardPadding?: number;
   cardWidth?: number;
   cardBackgroundImageUri?: string;
   cardBackgroundImageBlur?: number;
+  adjustments?: ElementAdjustments;
 };
 
 export const SceneRenderer = memo(function SceneRenderer({
@@ -32,20 +36,22 @@ export const SceneRenderer = memo(function SceneRenderer({
   canvasRef,
   onHeightComputed,
   onLayoutComputed,
+  transparentCard,
   cardColorOverride,
   cardRadius,
   cardPadding,
   cardWidth = CARD_WIDTH,
   cardBackgroundImageUri,
   cardBackgroundImageBlur = 0,
+  adjustments,
 }: Props) {
   const fontMgr = useTweetFonts();
-  const backgroundImage = useImage(cardBackgroundImageUri);
+  const backgroundImage = useImage(template.photoBackdrop ? cardBackgroundImageUri : undefined);
 
   const layout = useMemo(() => {
     if (!fontMgr) return null;
-    return computeElementLayout({ tweet, template, fontMgr, cardPadding, cardWidth });
-  }, [fontMgr, tweet, template, cardPadding, cardWidth]);
+    return computeElementLayout({ tweet, template, fontMgr, cardPadding, cardWidth, adjustments });
+  }, [fontMgr, tweet, template, cardPadding, cardWidth, adjustments]);
 
   useEffect(() => {
     if (layout) onHeightComputed?.(layout.cardHeight);
@@ -68,30 +74,35 @@ export const SceneRenderer = memo(function SceneRenderer({
           {cardBackgroundImageBlur > 0 && <Blur blur={cardBackgroundImageBlur} />}
           <SkiaImage image={backgroundImage} x={0} y={0} width={cardWidth} height={layout.cardHeight} fit="cover" />
         </Group>
-      ) : (
-        <RoundedRect x={0} y={0} width={cardWidth} height={layout.cardHeight} r={cardRadius ?? CARD_RADIUS} color={cardColorOverride ?? template.palette.cardSurface} />
-      )}
+      ) : !transparentCard ? (
+        <RoundedRect x={0} y={0} width={cardWidth} height={layout.cardHeight} r={template.photoBackdrop ? 0 : cardRadius ?? CARD_RADIUS} color={cardColorOverride ?? template.palette.cardSurface} />
+      ) : null}
+      {template.photoBackdrop && (backgroundImage || !transparentCard) && <Rect x={0} y={0} width={cardWidth} height={layout.cardHeight} color="rgba(0, 0, 0, 0.34)" />}
 
-      {layout.positioned.map(({ element, x, y, width, height, data }) => {
+      {layout.positioned.map(({ element, x, y, width, height, data, fontScale, fontFamily, hiddenParts, textColor, contentAlign, contentOffset = 0 }) => {
         const variant = elementRegistry[element.type][element.variant];
         if (!variant) return null;
         return (
           <variant.Render
             key={element.id}
             data={data}
-            x={x}
+            contentAlign={contentAlign}
+                  x={x + contentOffset}
             y={y}
             width={width}
             height={height}
-            palette={template.palette}
+            palette={withTextColor(template.palette, textColor)}
             style={element.style}
             fontMgr={fontMgr}
+            fontScale={fontScale}
+            fontFamily={fontFamily}
+            hiddenParts={hiddenParts}
           />
         );
       })}
 
       {mark && (
-      <TweetText paragraph={mark.paragraph} x={cardWidth - PADDING - mark.width} y={layout.cardHeight - 16 - mark.height} width={mark.width} />
+      <TweetText paragraph={mark.paragraph} x={cardWidth - PADDING - mark.width} y={layout.cardHeight - 16 - mark.height} width={200} />
     )}
     </Canvas>
   );

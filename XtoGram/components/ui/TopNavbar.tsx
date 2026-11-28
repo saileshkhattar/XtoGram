@@ -5,11 +5,12 @@ import { Colors, FontSize, Spacing } from '../../constants/theme';
 import IconButton from './iconButton';
 
 type Props = {
+  action?: import('react').ReactNode;
   title?: string;
   showBack?: boolean;
 };
 
-export default function TopNavBar({ title, showBack = true }: Props) {
+export default function TopNavBar({ title, action, showBack = true }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -20,7 +21,7 @@ export default function TopNavBar({ title, showBack = true }: Props) {
         <View style={styles.spacer} />
       )}
       <Text style={styles.title}>{title}</Text>
-      <View style={styles.spacer} />
+      {action ?? <View style={styles.spacer} />}
     </View>
   );
 }

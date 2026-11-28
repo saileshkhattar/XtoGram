@@ -6,7 +6,7 @@ import { formatCount } from "../../../skia/formatTime";
 import { FONT_SIZE_METRIC, ENGAGEMENT_ICON_SIZE, ENGAGEMENT_ROW_HEIGHT } from "../../../skia/layout";
 import { FONT_WEIGHT_REGULAR } from "../../../skia/fonts";
 import { type IconName } from "../../../skia/icons";
-import type { ElementRenderProps, ElementVariant } from "../../types";
+import type { ElementRenderProps, ElementVariant, ElementVariantProps } from "../../types";
 import type { TweetMetrics } from "../../../../../types/tweet";
 
 // Four metrics evenly spaced across the card width, each as an icon +
@@ -21,16 +21,18 @@ const ITEMS: { icon: IconName; key: keyof TweetMetrics }[] = [
   { icon: "share", key: "bookmarks" },
 ];
 
-function measure(): number {
-  return ENGAGEMENT_ROW_HEIGHT;
+function measure({ hiddenParts }: ElementVariantProps): number {
+  return ITEMS.some((item) => !hiddenParts?.includes(item.key)) ? ENGAGEMENT_ROW_HEIGHT : 0;
 }
 
-function Render({ data, x, y, width, palette, fontMgr }: ElementRenderProps) {
-  const slotWidth = width / ITEMS.length;
+function Render({ data, x, y, width, palette, fontMgr, hiddenParts }: ElementRenderProps) {
+  const items = ITEMS.filter((item) => !hiddenParts?.includes(item.key));
+  if (!items.length) return null;
+  const slotWidth = width / items.length;
 
   return (
     <Group>
-      {ITEMS.map((item, i) => {
+      {items.map((item, i) => {
         const slotX = x + i * slotWidth;
         const label = buildSimpleParagraph(fontMgr, formatCount(data.metrics[item.key]), {
           size: FONT_SIZE_METRIC,
@@ -54,4 +56,4 @@ function Render({ data, x, y, width, palette, fontMgr }: ElementRenderProps) {
   );
 }
 
-export const EngagementRowDefault: ElementVariant = { measure, Render };
+export const EngagementRowDefault: ElementVariant = { measure, Render, parts: [{ id: 'replies', label: 'Replies' }, { id: 'retweets', label: 'Reposts' }, { id: 'likes', label: 'Likes' }, { id: 'bookmarks', label: 'Bookmarks' }] };

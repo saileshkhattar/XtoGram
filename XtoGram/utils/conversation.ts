@@ -27,13 +27,6 @@ export function isRowLocked(sel: Selection, i: number, maxNodes: number): boolea
   return span > maxNodes;
 }
 
-// The label for the third tab, or null when there is nothing to choose.
-export function contentTabLabel(c: ConversationResponse, selectedCount: number): string | null {
-  if (c.nodes.length > 1) return `${c.kind === 'chain' ? 'Replies' : 'Thread'} (${selectedCount})`;
-  if (c.nodes[0]?.quotedTweet) return 'Quote';
-  return 'Edit';
-}
-
 export function getShape(nodes: Tweet[]): TweetType {
   if (nodes.length === 0) return 'original';
   if (nodes.length === 1) return nodes[0].quotedTweet ? 'quote' : 'original';

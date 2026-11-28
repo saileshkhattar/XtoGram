@@ -1,3 +1,4 @@
+import { attribution, speaker, excerpt, chapter } from './editorialText';
 import type { ElementRegistry } from "./types";
 
 import { AuthorBlockDefault } from "./variants/authorBlock/Default";
@@ -18,17 +19,19 @@ import { EngagementRowIconsOnly } from "./variants/engagementRow/IconsOnly";
 
 import { QuoteEmbedDefault } from "./variants/quoteEmbed/Default";
 
-// Registering a new variant is the entire integration step — add the file
+// Registering a new variant is the entire integration step â€” add the file
 // under scene/variants/<type>/, then one line here. SceneRenderer,
 // CardTemplate, and the advanced editor's per-element picker (later) never
 // need to change.
 export const elementRegistry: ElementRegistry = {
   authorBlock: {
+    speaker, attribution,
     default: AuthorBlockDefault,
     compact: AuthorBlockCompact,
     stacked: AuthorBlockStacked,
   },
   bodyText: {
+    excerpt, chapter,
     default: BodyTextDefault,
     quote: BodyTextQuote,
   },

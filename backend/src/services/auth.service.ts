@@ -28,6 +28,7 @@ type PublicUser = {
   email: string;
   name: string;
   emailVerified: boolean;
+  provider: 'password' | 'google';
 };
 
 type SignupInput = {
@@ -67,6 +68,7 @@ function toPublicUser(user: UserDocument): PublicUser {
     email: user.email,
     name: user.name,
     emailVerified: user.emailVerified,
+    provider: user.provider,
   };
 }
 

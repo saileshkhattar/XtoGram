@@ -33,7 +33,7 @@ export function ImageGrid({ media, x, y, width, height, radius = IMAGE_RADIUS }:
         return (
           <Group key={i} clip={clip}>
             {image ? (
-              <Image image={image} x={slot.x} y={slot.y} width={slot.width} height={slot.height} fit="cover" />
+              <Image image={image} x={slot.x} y={slot.y} width={slot.width} height={slot.height} fit={media[i].fit ?? "cover"} />
             ) : (
               <RoundedRect x={slot.x} y={slot.y} width={slot.width} height={slot.height} r={radius} color="#1E1C2A" />
             )}

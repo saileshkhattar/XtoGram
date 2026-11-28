@@ -2,6 +2,8 @@ import mongoose, { type HydratedDocument, type InferSchemaType } from "mongoose"
 
 const guestSchema = new mongoose.Schema(
   {
+    templateDefaults: { type: Map, of: String },
+    defaultTemplate: { type: String },
     deviceId: { type: String, required: true, unique: true },
     generationsUsed: { type: Number, default: 0 },
     usedTweetIds: { type: [String], default: [] },

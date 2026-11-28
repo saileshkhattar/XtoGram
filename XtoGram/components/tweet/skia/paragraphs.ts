@@ -1,6 +1,6 @@
 import { Skia, TextAlign, type SkTypefaceFontProvider, type SkParagraph } from "@shopify/react-native-skia";
 import { formatRelativeTime } from "./formatTime";
-import { FONT_FAMILY, FONT_WEIGHT_BOLD, FONT_WEIGHT_REGULAR } from "./fonts";
+import { DEVANAGARI_FALLBACK_FAMILY, FONT_FAMILY, FONT_WEIGHT_BOLD, FONT_WEIGHT_REGULAR, type TweetFontFamily } from "./fonts";
 import {
   FONT_SIZE_NAME,
   FONT_SIZE_HANDLE,
@@ -25,13 +25,15 @@ import {
 function buildParagraph(
   fontMgr: SkTypefaceFontProvider,
   text: string,
-  opts: { size: number; weight: number; color: string; maxWidth: number; height?: number; align?: TextAlign },
+  opts: { size: number; weight: number; color: string; maxWidth: number; height?: number; align?: TextAlign; fontFamily?: TweetFontFamily },
 ): SkParagraph {
   const builder = Skia.ParagraphBuilder.Make({ textAlign: opts.align ?? TextAlign.Left }, fontMgr);
   builder.pushStyle({
     color: Skia.Color(opts.color),
     fontSize: opts.size,
-    fontFamilies: [FONT_FAMILY],
+    // Keep the chosen display face for its supported glyphs, then fall back
+    // to a real Devanagari font. Inter is the final Latin-safe fallback.
+    fontFamilies: [opts.fontFamily ?? FONT_FAMILY, DEVANAGARI_FALLBACK_FAMILY, FONT_FAMILY],
     fontStyle: { weight: opts.weight },
     ...(opts.height ? { heightMultiplier: opts.height / opts.size } : {}),
   });
@@ -107,18 +109,28 @@ export interface BodyTextLayout {
   height: number;
 }
 
+export function paragraphAlignment(align?: import('../scene/types').ContentAlign) {
+  if (align === undefined) return undefined;
+  return { left: TextAlign.Left, center: TextAlign.Center, right: TextAlign.Right }[align];
+}
+
 export function buildBodyTextLayout(
   fontMgr: SkTypefaceFontProvider,
   text: string,
   maxWidth: number,
   color: string = "#F0EEF8",
+  fontScale: number = 1,
+  fontFamily: TweetFontFamily = FONT_FAMILY,
+  contentAlign?: import('../scene/types').ContentAlign,
 ): BodyTextLayout {
   const paragraph = buildParagraph(fontMgr, truncateBodyText(text, MAX_BODY_TEXT_CHARS), {
-    size: FONT_SIZE_BODY,
+    size: FONT_SIZE_BODY * fontScale,
     weight: FONT_WEIGHT_REGULAR,
     color,
     maxWidth,
-    height: LINE_HEIGHT_BODY,
+    align: paragraphAlignment(contentAlign),
+    height: LINE_HEIGHT_BODY * fontScale,
+    fontFamily,
   });
   return { paragraph, height: paragraph.getHeight() };
 }
@@ -132,14 +144,18 @@ export function buildQuoteTextLayout(
   text: string,
   maxWidth: number,
   color: string = "#F0EEF8",
+  fontScale: number = 1,
+  fontFamily: TweetFontFamily = FONT_FAMILY,
+  contentAlign?: import('../scene/types').ContentAlign,
 ): BodyTextLayout {
   const paragraph = buildParagraph(fontMgr, truncateBodyText(text, MAX_BODY_TEXT_CHARS), {
-    size: FONT_SIZE_QUOTE,
+    size: FONT_SIZE_QUOTE * fontScale,
     weight: FONT_WEIGHT_REGULAR,
     color,
     maxWidth,
-    height: LINE_HEIGHT_QUOTE,
-    align: TextAlign.Center,
+    height: LINE_HEIGHT_QUOTE * fontScale,
+    align: paragraphAlignment(contentAlign) ?? TextAlign.Center,
+    fontFamily,
   });
   return { paragraph, height: paragraph.getHeight() };
 }

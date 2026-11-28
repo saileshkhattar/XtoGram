@@ -23,6 +23,20 @@ const RETRY_DELAY_MS = 12000;
 const MAX_LIVE_CALLS_PER_REQUEST = 24;     // every real API attempt counts, retries included
 const REQUEST_TIME_BUDGET_MS = 50_000;
 
+function inlineText(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+function timestampOf(tweet: any): string {
+  const value = tweet.createdAt ?? tweet.created_at ?? tweet.created_at_iso ?? tweet.timestamp;
+  if (typeof value !== "string") return "";
+  const milliseconds = Date.parse(value);
+  // TwitterAPI.io returns dates such as "Fri Oct 16 07:16:17 +0000 2026".
+  // Convert them at the API boundary: Hermes does not reliably parse that
+  // non-ISO form, whereas ISO 8601 is portable across every runtime.
+  return Number.isNaN(milliseconds) ? "" : new Date(milliseconds).toISOString();
+}
+
 class BudgetExceededError extends Error {}
 
 class CallBudget {
@@ -97,8 +111,8 @@ export async function searchAuthorConversation(conversationId: string, handle: s
 
 export function parseTweet(t: any): Tweet {
   const author: TweetAuthor = {
-    name: t.author?.name || "",
-    handle: `@${t.author?.userName || ""}`,
+    name: inlineText(t.author?.name),
+    handle: `@${inlineText(t.author?.userName)}`,
     avatar: t.author?.profilePicture || "",
     verified: t.author?.isBlueVerified || false,
     verifiedType: t.author?.verifiedType || null,
@@ -129,7 +143,7 @@ export function parseTweet(t: any): Tweet {
   return {
     id: t.id,
     text: t.text,
-    createdAt: t.createdAt,
+    createdAt: timestampOf(t),
     lang: t.lang || "en",
     url: t.twitterUrl,
     isReply: t.isReply,

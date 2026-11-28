@@ -1,9 +1,9 @@
 // constants/theme.js
 
 export const Colors = {
-  BG_BASE: '#000000',        
-  SURFACE: '#0F0F0F',
-  SURFACE_RAISED: '#1A1A1A',
+  BG_BASE: '#0B0E13',        
+  SURFACE: '#131820',
+  SURFACE_RAISED: '#1B222D',
   BORDER: 'rgba(255,255,255,0.12)',
   BORDER_SOFT: 'rgba(255,255,255,0.06)',
 
@@ -15,9 +15,9 @@ export const Colors = {
   GLOW_ORANGE: '#FF6B4A',
 
   TEXT_HIGH: '#FFFFFF',
-  TEXT_MED: '#9A9A9E',
+  TEXT_MED: '#B3BCC9',
   TEXT_DIM: '#8A8A8E',
-  TEXT_LOW: '#6E6D6B',
+  TEXT_LOW: '#909CAB',
 
   SUCCESS: '#8FBF9F',
   ERROR: '#C77B7B',

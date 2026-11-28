@@ -1,5 +1,6 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { ActivityIndicator, View, StyleSheet } from 'react-native';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { BlurView } from 'expo-blur';
+import { ActivityIndicator, Text, View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useCanvasRef, type SkImage } from '@shopify/react-native-skia';
 import { SceneRenderer } from './scene/ScreenRenderer';
@@ -22,6 +23,7 @@ export type CardResultHandle = {
 
 type Props = {
   tweet: Tweet;
+  onFrameRatioChange: (ratio: number) => void;
   previewWidth: number;
   availableHeight: number;
   template?: CardTemplate;
@@ -48,12 +50,14 @@ const PRESET_RATIOS: Record<Exclude<FramePreset, 'custom'>, number> = {
 };
 
 const EXPORT_SHORT_SIDE = 1080;
-const CARD_CHROME_HEIGHT = 110;
+const PREVIEW_GAP_HEIGHT = Spacing.md * 2;
+const SINGLE_CARD_RADIUS = 0;
 
 const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
   {
     tweet,
     previewWidth,
+    onFrameRatioChange,
     availableHeight,
     template = darkClassicTemplate,
     onSave,
@@ -76,18 +80,30 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
   const cardCanvasRef = useCanvasRef();
   const [cardHeight, setCardHeight] = useState(0);
 
-  const { frameEnabled: showBackground, setFrameEnabled: setShowBackground } = useCard();
+  const { frameEnabled: showBackground, setFrameEnabled: setShowBackground, transparentCard, adjustments } = useCard();
   const [preset, setPreset] = useState<FramePreset>('post_portrait');
+  useEffect(() => {
+    if (template.photoBackdrop) {
+      setPreset('post_portrait');
+      setShowBackground(true);
+    }
+  }, [template.id, template.photoBackdrop, setShowBackground]);
   const [customWidth, setCustomWidth] = useState('1080');
   const [customHeight, setCustomHeight] = useState('1080');
   const [isRendering, setIsRendering] = useState(true);
+  const [optionsHeight, setOptionsHeight] = useState(32);
+  const [actionsHeight, setActionsHeight] = useState(36);
 
   const transformRef = useRef<TransformableViewHandle>(null);
 
   const frameRatio = preset === 'custom'
     ? (Number(customWidth) || 1) / (Number(customHeight) || 1)
     : PRESET_RATIOS[preset as Exclude<FramePreset, 'custom'>];
-  const maxHeight = Math.max(160, availableHeight - CARD_CHROME_HEIGHT - (showBackground && preset === 'custom' ? 40 : 0));
+  useEffect(() => onFrameRatioChange(frameRatio), [frameRatio, onFrameRatioChange]);
+  // Frame controls can grow when Custom is selected. Measure the real chrome
+  // rather than guessing at it, so the frame never crowds controls or leaves
+  // arbitrary unused space at the bottom of the stage.
+  const maxHeight = Math.max(1, availableHeight - optionsHeight - actionsHeight - PREVIEW_GAP_HEIGHT);
   const width = showBackground
     ? Math.min(previewWidth, maxHeight * frameRatio)
     : cardHeight ? Math.min(previewWidth, (maxHeight * CARD_WIDTH) / cardHeight) : previewWidth;
@@ -139,24 +155,28 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
     }),
     [showBackground, frameWidth, frameHeight, previewScale, frameBackgroundColor, backgroundImageUri, backgroundImageBlur]
   );
+  useLayoutEffect(() => {
+    setIsRendering(true);
+  }, [tweet.id, template.id, cardPadding, cardColorOverride, cardBackgroundImageUri, cardBackgroundImageBlur, adjustments, showBackground, preset, customWidth, customHeight, availableHeight, previewWidth, optionsHeight, actionsHeight]);
+
   useEffect(() => {
     if (!cardHeight) return;
-    setIsRendering(true);
+    let secondFrame = 0;
     const firstFrame = requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
         setIsRendering(false);
         onReady?.();
       });
     });
-    return () => cancelAnimationFrame(firstFrame);
-  }, [tweet.id, cardHeight, onReady]);
+    return () => { cancelAnimationFrame(firstFrame); cancelAnimationFrame(secondFrame); };
+  }, [tweet.id, template.id, cardHeight, cardPadding, cardColorOverride, cardBackgroundImageUri, cardBackgroundImageBlur, adjustments, showBackground, preset, customWidth, customHeight, availableHeight, previewWidth, optionsHeight, actionsHeight, onReady]);
 
   useEffect(() => {
     if (backgroundImageUri) setShowBackground(true);
   }, [backgroundImageUri]);
 
   const cardOnly = (
-    <View style={{ width, height: scaledCardHeight, overflow: 'hidden', borderRadius: cardRadius }}>
+    <View style={{ width, height: scaledCardHeight, overflow: 'hidden', borderRadius: SINGLE_CARD_RADIUS }}>
       <View
         style={{
           width: CARD_WIDTH,
@@ -164,14 +184,15 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
           transformOrigin: 'top left',
         }}
       >
-        <SceneRenderer
+        <SceneRenderer transparentCard={transparentCard}
           tweet={tweet}
           template={template}
           cardColorOverride={cardColorOverride}
-          cardRadius={cardRadius}
+          cardRadius={SINGLE_CARD_RADIUS}
           cardPadding={cardPadding}
           cardBackgroundImageUri={cardBackgroundImageUri}
           cardBackgroundImageBlur={cardBackgroundImageBlur}
+          adjustments={adjustments}
           canvasRef={cardCanvasRef}
           onHeightComputed={setCardHeight}
         />
@@ -209,7 +230,7 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
     if (!showBackground || !cardHeight) return;
     transformRef.current?.setScale(initialFrameScale);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showBackground, preset, customWidth, customHeight]);
+  }, [showBackground, preset, customWidth, customHeight, initialFrameScale]);
 
   /* Instagram-preview feature — deferred.
   const igFrameHeight = previewWidth / PRESET_RATIOS[instagramPreset];
@@ -242,16 +263,21 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
 
   return (
     <View style={styles.wrap}>
-      <CardOptions
-        enabled={showBackground}
-        onToggle={setShowBackground}
-        preset={preset}
-        onPresetChange={setPreset}
-        customWidth={customWidth}
-        customHeight={customHeight}
-        onCustomWidthChange={setCustomWidth}
-        onCustomHeightChange={setCustomHeight}
-      />
+      <View style={{ alignSelf: 'stretch' }} onLayout={(event) => {
+        const height = event.nativeEvent.layout.height;
+        setOptionsHeight((current) => Math.abs(current - height) < 1 ? current : height);
+      }}>
+        <CardOptions
+          enabled={showBackground}
+          onToggle={setShowBackground}
+          preset={preset}
+          onPresetChange={setPreset}
+          customWidth={customWidth}
+          customHeight={customHeight}
+          onCustomWidthChange={setCustomWidth}
+          onCustomHeightChange={setCustomHeight}
+        />
+      </View>
 
       <View
         style={[
@@ -261,19 +287,24 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
               ? frameHeight
               : cardHeight
                 ? scaledCardHeight
-                : width * 1.25, // placeholder aspect until the real card height is known
+                : Math.min(width * 1.25, maxHeight), // placeholder aspect until the real card height is known
           },
         ]}
       >
-        <View style={{ borderRadius: PREVIEW_RADIUS, overflow: 'hidden' }}>{displayed}<PreviewOutline /></View>
+        <View style={[styles.previewContent, { borderRadius: showBackground ? PREVIEW_RADIUS : 0 }]}>{displayed}<PreviewOutline radius={showBackground ? PREVIEW_RADIUS : 0} /></View>
         {isRendering && (
           <View pointerEvents="none" style={styles.renderingOverlay}>
-            <ActivityIndicator size="small" color={Colors.PRIMARY} />
+            <BlurView intensity={100} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+            <ActivityIndicator size="large" color={Colors.PRIMARY} />
+            <Text style={styles.renderingLabel}>Rendering card…</Text>
           </View>
         )}
       </View>
 
-      <View style={styles.actions}>
+      <View style={styles.actions} onLayout={(event) => {
+        const height = event.nativeEvent.layout.height;
+        setActionsHeight((current) => Math.abs(current - height) < 1 ? current : height);
+      }}>
         <IconButton name="sliders" onPress={onOpenAdjust} disabled={saving || sharing} />
         <IconButton name="edit-3" onPress={() => router.push('/edit-advanced')} disabled={saving || sharing} />
         <IconButton name="download" onPress={onSave} loading={saving} disabled={sharing} />
@@ -288,7 +319,7 @@ export default CardResult;
 const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.md,
     marginTop: 0,
     width: '100%',
   },
@@ -301,10 +332,13 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center',
   },
+  previewContent: { overflow: 'hidden' },
   renderingOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(10, 10, 15, 0.35)',
+    gap: Spacing.sm,
   },
+  renderingLabel: { color: Colors.TEXT_HIGH, fontSize: 13, fontWeight: '600' },
 });

@@ -1,5 +1,6 @@
+import { photoGallery } from '../../../utils/photoGallery';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Colors, FontSize, Radius, Spacing } from '../../../constants/theme';
 import { useCard } from '../../../context/CardContext';
@@ -7,13 +8,14 @@ import { useToast } from '../../../context/ToastContext';
 import { FIT_AUTO } from '../scene/plan';
 import { applyOverrides, isRowLocked, tapRow } from '../../../utils/conversation';
 import { TweetEditorModal } from './TweetEditorModal';
-import type { Tweet } from '../../../types/tweet';
+import type { Tweet, TweetMedia } from '../../../types/tweet';
 
 export function ContentTab() {
-  const { conversation, selection, setSelection, visibleNodes, plan, layoutChoice, setLayoutChoice, overrides } = useCard();
+  const { conversation, selection, setSelection, visibleNodes, plan, layoutChoice, setLayoutChoice, overrides, setOverride, isPlanning } = useCard();
   const { showToast } = useToast();
   const [editing, setEditing] = useState<Tweet | null>(null);
 
+  const [initialPhoto, setInitialPhoto] = useState<TweetMedia>();
   if (!conversation || !selection) return null;
 
   const { nodes, focusIndex, limits } = conversation;
@@ -22,6 +24,7 @@ export function ContentTab() {
 
 
   const onRow = (i: number) => {
+    if (isPlanning) return;
     const result = tapRow(selection, i, focusIndex, limits.maxNodes);
     if ('blocked' in result) {
       if (result.blocked === 'cap') {
@@ -53,34 +56,28 @@ export function ContentTab() {
           const locked = isRowLocked(selection, i, limits.maxNodes);
           const shown = applyOverrides(n, overrides);   // what the user currently sees, with their edits
 
-          return (
-            <Pressable
-              key={n.id}
-              onPress={() => (multi ? onRow(i) : setEditing(n))}
-              style={[s.row, locked && { opacity: 0.5 }]}
-            >
-              {multi && (
-                <Feather
-                  name={included ? 'check-square' : 'square'}
-                  size={18}
-                  color={included ? Colors.PRIMARY : Colors.TEXT_LOW}
-                />
-              )}
-
-              <View style={{ flex: 1 }}>
-                <Text style={s.handle}>{n.author.handle}</Text>
-                <Text style={s.text} numberOfLines={1}>{shown.text.replace(/\s+/g, ' ')}</Text>
-              </View>
-
-              {overrides[n.id] ? <Text style={s.tag}>Edited</Text> : null}
-              {pinned && multi ? <Text style={s.tag}>Pasted</Text> : null}
-              {locked ? <Feather name="lock" size={14} color={Colors.TEXT_LOW} /> : null}
-
-              <Pressable onPress={() => setEditing(n)} hitSlop={10}>
-                <Feather name="edit-2" size={16} color={Colors.TEXT_MED} />
-              </Pressable>
+          const media = shown.media.slice(0, 4);
+          const gallery = photoGallery(n.media, media);
+          return <View key={n.id} style={s.post}>
+            <Pressable accessibilityRole={multi ? 'checkbox' : 'button'} accessibilityState={{checked: included}}
+              disabled={isPlanning} onPress={() => multi ? onRow(i) : setEditing(n)} style={s.row}>
+              {multi && <Feather name={included ? 'check-square' : 'square'} size={20} color={included ? Colors.PRIMARY : Colors.TEXT_LOW}/>}
+              <View style={{flex:1}}><Text style={s.handle}>{n.author.name}</Text>
+                <Text style={s.text} numberOfLines={2}>{shown.text}</Text></View>
+              {pinned && multi && <Text style={s.tag}>Shared post</Text>}
+              {locked && <Feather name="lock" size={14} color={Colors.TEXT_LOW}/>}
             </Pressable>
-          );
+            {!!gallery.length && <ScrollView horizontal contentContainerStyle={{gap:8}}>
+              {gallery.map((m,j) => <Pressable key={m.url + j} accessibilityLabel={'View photo ' + (j+1)} onPress={() => { setInitialPhoto(m); setEditing(n); }}>
+                <Image source={{uri:m.url}} style={{width:58,height:58,borderRadius:8}} /></Pressable>)}
+            </ScrollView>}
+            {media.length > 0 && <View style={s.switchRow}><Text style={s.label}>Fit whole images</Text>
+              <Switch accessibilityLabel="Fit whole images" value={media.every(m => m.fit === 'contain')}
+                onValueChange={fit => setOverride(n.id,{...overrides[n.id],media:media.map(m => ({...m,fit:fit ? 'contain':'cover'}))})}/></View>}
+            <Pressable accessibilityRole="button" style={s.manage} onPress={() => setEditing(n)}>
+              <Feather name="image" size={17} color={Colors.TEXT_HIGH}/><Text style={s.handle}>Edit text &amp; photos</Text>
+              <Feather name="chevron-right" size={16} color={Colors.TEXT_MED}/></Pressable>
+          </View>;
         })}
       </View>
 
@@ -89,12 +86,12 @@ export function ContentTab() {
           <Text style={s.title}>Quoted tweet</Text>
           <View style={s.switchRow}>
             <Text style={s.label}>Show quoted tweet</Text>
-            <Switch value={selection.quoteDepth >= 1} onValueChange={(v) => setDepth(v ? 1 : 0)} />
+            <Switch disabled={isPlanning} value={selection.quoteDepth >= 1} onValueChange={(v) => setDepth(v ? 1 : 0)} />
           </View>
           {hasDeeper && selection.quoteDepth >= 1 && (
             <View style={s.switchRow}>
               <Text style={s.label}>Include the quote's quote{limits.quoteDepth < 2 ? '  🔒' : ''}</Text>
-              <Switch value={selection.quoteDepth >= 2} onValueChange={onDeeper} />
+              <Switch disabled={isPlanning} value={selection.quoteDepth >= 2} onValueChange={onDeeper} />
             </View>
           )}
         </View>
@@ -104,10 +101,10 @@ export function ContentTab() {
         <View style={s.section}>
           <Text style={s.title}>Layout</Text>
           <View style={s.segment}>
-            <Pressable onPress={() => setLayoutChoice('series')} style={[s.seg, !oneActive && s.segActive]}>
+            <Pressable disabled={isPlanning} onPress={() => setLayoutChoice('series')} style={[s.seg, !oneActive && s.segActive]}>
               <Text style={[s.segText, !oneActive && s.segTextActive]}>Carousel</Text>
             </Pressable>
-            <Pressable onPress={() => setLayoutChoice('one')} style={[s.seg, oneActive && s.segActive]}>
+            <Pressable disabled={isPlanning} onPress={() => setLayoutChoice('one')} style={[s.seg, oneActive && s.segActive]}>
               <Text style={[s.segText, oneActive && s.segTextActive]}>One card</Text>
             </Pressable>
           </View>
@@ -115,12 +112,14 @@ export function ContentTab() {
         </View>
       )}
 
-      <TweetEditorModal node={editing} onClose={() => setEditing(null)} />
+      <TweetEditorModal node={editing} initialPhoto={initialPhoto} onClose={() => { setEditing(null); setInitialPhoto(undefined); }} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  post: { gap: 8, padding: 12, backgroundColor: Colors.SURFACE, borderRadius: Radius.md },
+  manage: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44, gap: 8, backgroundColor: Colors.SURFACE_RAISED, borderRadius: Radius.sm },
   wrap: { gap: Spacing.lg },
   section: { gap: Spacing.sm },
   title: { color: Colors.TEXT_MED, fontSize: FontSize.caption, fontWeight: '600', textTransform: 'uppercase' },

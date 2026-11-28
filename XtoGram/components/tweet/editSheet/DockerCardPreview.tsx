@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ActivityIndicator, Dimensions, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, useWindowDimensions, Image, StyleSheet, View } from 'react-native';
 import { useCanvasRef } from '@shopify/react-native-skia';
 import { SceneRenderer } from '../scene/ScreenRenderer';
 import { CARD_WIDTH } from '../skia/layout';
 import { Colors, Radius, Spacing } from '../../../constants/theme';
 import type { Tweet } from '../../../types/tweet';
 import type { CardTemplate } from '../scene/types';
+import { useCard } from '../../../context/CardContext';
 
 type Props = {
   tweet: Tweet;
@@ -18,52 +19,46 @@ type Props = {
   backgroundImageUri?: string;
   backgroundImageBlur: number;
   cardBackgroundImageBlur: number;
+  frameRatio: number;
+  maxHeight: number;
 };
 
-// Fixed width, capped height — sized independently of how much space is
-// left in the sheet, so it always stays legible. A second, independent
-// Skia canvas from the main CardResult one; only mounted while the sheet
-// is expanded (see EditSheet), so it costs nothing while peeked.
-const FRAME_HEIGHT = Math.min(Dimensions.get('window').width - Spacing.screen * 2, 392);
-const FRAME_WIDTH = FRAME_HEIGHT * 0.8;      // 4:5, the default frame
-const FRAME_PADDING = Spacing.md;
-const CARD_WIDTH_IN_PREVIEW = FRAME_WIDTH - FRAME_PADDING * 2;
-const CARD_MAX_HEIGHT_IN_PREVIEW = FRAME_HEIGHT - FRAME_PADDING * 2;
-
-export function DockedCardPreview({ tweet, template, cardColorOverride, cardRadius, cardPadding, cardBackgroundImageUri, backgroundColor, backgroundImageUri, backgroundImageBlur, cardBackgroundImageBlur }: Props) {
+export function DockedCardPreview({ tweet, template, cardColorOverride, cardRadius, cardPadding, cardBackgroundImageUri, backgroundColor, backgroundImageUri, backgroundImageBlur, cardBackgroundImageBlur, maxHeight, frameRatio }: Props) {
+  const { frameEnabled, transparentCard, adjustments } = useCard();
   const canvasRef = useCanvasRef();
   const [cardHeight, setCardHeight] = useState(0);
-  // A fixed square matches the default 1:1 frame. Fit the whole card into
-  // it rather than letting a tall tweet crop away the user's background.
-  const scale = cardHeight
-    ? Math.min(CARD_WIDTH_IN_PREVIEW / CARD_WIDTH, CARD_MAX_HEIGHT_IN_PREVIEW / cardHeight)
-    : CARD_WIDTH_IN_PREVIEW / CARD_WIDTH;
+  const maxWidth = useWindowDimensions().width - Spacing.md * 2;
+  const ratio = frameEnabled ? frameRatio : CARD_WIDTH / (cardHeight || CARD_WIDTH);
+  const frameWidth = Math.min(maxWidth, maxHeight * ratio);
+  const frameHeight = frameWidth / ratio;
+  const scale = Math.min(frameWidth / CARD_WIDTH, frameHeight / (cardHeight || CARD_WIDTH));
   const cardPreviewWidth = CARD_WIDTH * scale;
   const cardPreviewHeight = cardHeight * scale;
-  const cardLeft = (FRAME_WIDTH - cardPreviewWidth) / 2;
-  const cardTop = (FRAME_HEIGHT - cardPreviewHeight) / 2
+  const cardLeft = (frameWidth - cardPreviewWidth) / 2;
+  const cardTop = (frameHeight - cardPreviewHeight) / 2
 
   return (
     <View
       style={{
-        width: FRAME_WIDTH,
-        height: FRAME_HEIGHT,
+        width: frameWidth,
+        height: frameHeight,
         alignSelf: 'center',
         overflow: 'hidden',
         borderRadius: Radius.md,
-        backgroundColor,
+        backgroundColor: frameEnabled ? backgroundColor : 'transparent',
       }}
     >
-      {backgroundImageUri && <Image source={{ uri: backgroundImageUri }} resizeMode="cover" blurRadius={backgroundImageBlur} style={StyleSheet.absoluteFill} />}
-      <View style={{ position: 'absolute', left: cardLeft, top: cardTop, width: CARD_WIDTH, minHeight: CARD_MAX_HEIGHT_IN_PREVIEW / scale, transform: [{ scale }], transformOrigin: 'top left' }}>
-        <SceneRenderer
+      {frameEnabled && backgroundImageUri && <Image source={{ uri: backgroundImageUri }} resizeMode="cover" blurRadius={backgroundImageBlur} style={StyleSheet.absoluteFill} />}
+      <View style={{ position: 'absolute', left: cardLeft, top: cardTop, width: CARD_WIDTH, transform: [{ scale }], transformOrigin: 'top left' }}>
+        <SceneRenderer transparentCard={transparentCard}
           tweet={tweet}
           template={template}
           cardColorOverride={cardColorOverride}
-          cardRadius={cardRadius}
+          cardRadius={0}
           cardPadding={cardPadding}
           cardBackgroundImageUri={cardBackgroundImageUri}
           cardBackgroundImageBlur={cardBackgroundImageBlur}
+          adjustments={adjustments}
           canvasRef={canvasRef}
           onHeightComputed={setCardHeight}
         />

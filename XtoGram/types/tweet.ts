@@ -16,12 +16,16 @@ export interface TweetMetrics {
 }
 
 export interface TweetMedia {
+  fit?: 'contain' | 'cover';
+  sourceUrl?: string;
   url: string;
   width: number;
   height: number;
 }
 
 export interface Tweet {
+  chapterLabel?: string;
+  dialogueSide?: 'left' | 'right';
   id: string;
   text: string;
   createdAt: string;
@@ -49,6 +53,8 @@ export type Tier = 'guest' | 'free' | 'premium';
 export type ConversationKind = 'single' | 'thread' | 'chain';
 
 export interface ConversationResponse {
+  templateDefaults?: Partial<Record<import('../components/tweet/scene/types').TweetType, NonNullable<ConversationResponse['defaultTemplate']>>>;
+  defaultTemplate?: { key: string; snapshot?: import('../components/tweet/templates/userTemplates').UserTemplateSnapshot };
   kind: ConversationKind;
   focusTweetId: string;
   focusIndex: number;

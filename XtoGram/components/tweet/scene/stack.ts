@@ -3,8 +3,9 @@ import { PADDING } from "../skia/layout";
 import { computeElementLayout, type ComputedLayout } from "./Layoutengine";
 import type { CardTemplate, ElementType } from "./types";
 import type { Tweet } from "../../../types/tweet";
+import type { ElementAdjustments } from './adjustments';
 
-const NODE_GAP = 44;   // between stacked tweets (the rail goes here later)
+const NODE_GAP = 34;   // between stacked tweets (the rail goes here later)
 
 export type NodeRole = { showAuthor: boolean; showEngagement: boolean };
 export type StackItem = { tweet: Tweet; layout: ComputedLayout; y: number };
@@ -31,13 +32,14 @@ export function computeStack(args: {
   cardPadding?: number;
   cardWidth: number;
   mediaMaxHeight?: number
+  adjustments?: ElementAdjustments;
 }): Stack {
-  const { nodes, roles, template, fontMgr, cardPadding, cardWidth, mediaMaxHeight } = args;
+  const { nodes, roles, template, fontMgr, cardPadding, cardWidth, mediaMaxHeight, adjustments } = args;
   const padding = cardPadding ?? PADDING;
   let y = padding;
   const items = nodes.map((tweet, i) => {
     const layout = computeElementLayout({
-      tweet, template, fontMgr, cardPadding, cardWidth, bare: true, skipTypes: skipTypesFor(roles[i]),mediaMaxHeight,
+      tweet, template, fontMgr, cardPadding, cardWidth, bare: true, skipTypes: skipTypesFor(roles[i]), mediaMaxHeight, adjustments,
     });
     const item: StackItem = { tweet, layout, y };
     y += layout.cardHeight + (i < nodes.length - 1 ? NODE_GAP : 0);

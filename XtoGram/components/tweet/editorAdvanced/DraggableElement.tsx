@@ -6,6 +6,7 @@ import { Colors } from '../../../constants/theme';
 import type { PositionedElement } from '../scene/Layoutengine';
 import { MIN_ELEMENT_SIZE } from '../scene/elementConstraints';
 import { CARD_WIDTH } from '../skia/layout';
+import { LEGACY_FREEFORM_EDITOR_ENABLED } from './legacyFeatureFlag';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -30,6 +31,14 @@ type Props = {
 // it's a pre-existing limit of those variants, not something this file
 // introduces.
 export function DraggableElement({ positioned, scale, onCommit }: Props) {
+  // Defence in depth: ElementOverlay is normally the only caller, but this
+  // makes direct imports harmless while free-positioning is deliberately off.
+  if (!LEGACY_FREEFORM_EDITOR_ENABLED) return null;
+
+  return <LegacyDraggableElement positioned={positioned} scale={scale} onCommit={onCommit} />;
+}
+
+function LegacyDraggableElement({ positioned, scale, onCommit }: Props) {
   const { element, x, y, width, height } = positioned;
   const minimum = MIN_ELEMENT_SIZE[element.type];
 

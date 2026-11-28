@@ -5,7 +5,7 @@ import * as Sharing from "expo-sharing";
 
 type CanvasRef = ReturnType<typeof useCanvasRef>;
 
-async function imageToFile(image: SkImage): Promise<string> {
+export async function imageToFile(image: SkImage): Promise<string> {
   const base64 = image.encodeToBase64(ImageFormat.PNG, 100);
 
   const path = `${FileSystem.cacheDirectory}xtogram-${Date.now()}.png`;

@@ -1,7 +1,10 @@
-import { forwardRef, useImperativeHandle, useMemo, useState,  useEffect} from 'react';
+import { SetTabBarLocked } from '../../../context/TabBarInteraction';
+import { LayoutPicker } from '../templatePicker/LayoutPicker';
+import { forwardRef, useContext, useImperativeHandle, useState,  useEffect} from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Animated, {
+  cancelAnimation,
   Easing,
   interpolate,
   runOnJS,
@@ -13,21 +16,20 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius, FontSize } from '../../../constants/theme';
-import { TemplateSection } from '../templatePicker/TemplateSection';
+// import { TemplateSection } from '../templatePicker/TemplateSection';
 import { TemplatesTab } from './TemplateTab';
 import { AdjustTab } from './AdjustTab';
 import { DockedCardPreview } from './DockerCardPreview';
-import { useRecentTemplates } from '../../../hooks/useRecentTemplate';
+// import { useRecentTemplates } from '../../../hooks/useRecentTemplate';
 import type { CardTemplate } from '../scene/types';
 import type { Tweet } from '../../../types/tweet';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import GuestLock from '../../ui/GuestLock';
 import { useCard } from '../../../context/CardContext';
-import { getTemplatesForShape } from '../templates/definations';
+// import { getTemplatesForShape } from '../templates/definations';
 import { ContentTab } from './ContentTab';
 import { DockedPagesPreview } from './DockedPagesPreview';
-import { contentTabLabel } from '../../../utils/conversation';
 
 export type EditSheetTab = 'templates' | 'adjust' | 'content';
 
@@ -37,6 +39,10 @@ export type EditSheetHandle = {
 };
 
 type Props = {
+  library: ReturnType<typeof import('../../../hooks/useUserTemplates').useUserTemplates>;
+  onSheetReady: () => void;
+  workspaceHeight: number;
+  frameRatio: number;
   tweet: Tweet;
   template: CardTemplate;
   selectedTemplateId: string;
@@ -69,6 +75,9 @@ export const EditSheet = forwardRef<EditSheetHandle, Props>(function EditSheet(
   {
     tweet,
     template,
+    library, onSheetReady,
+    workspaceHeight,
+    frameRatio,
     selectedTemplateId,
     onSelectTemplate,
     backgroundColor,
@@ -88,28 +97,38 @@ export const EditSheet = forwardRef<EditSheetHandle, Props>(function EditSheet(
   ref
 ) {
   const insets = useSafeAreaInsets();
+  const [dockReady, setDockReady] = useState(false);
+  const dockedPreviewMaxHeight = Math.max(0, workspaceHeight - EXPANDED_HEIGHT - Spacing.sm * 2);
   const [tab, setTab] = useState<EditSheetTab>('templates');
   const [expandedUI, setExpandedUI] = useState(false);
+  const setTabBarLocked = useContext(SetTabBarLocked);
+  useEffect(() => {
+    if (!expandedUI) return;
+    setTabBarLocked(true);
+    return () => setTabBarLocked(false);
+  }, [expandedUI, setTabBarLocked]);
 
-  const { recentIds, recordTemplateUsed } = useRecentTemplates();
+  // const { recentIds, recordTemplateUsed } = useRecentTemplates();
 
-  const { shape, conversation, visibleNodes, isMulti, pages, pageColor } = useCard();
-  const templates = useMemo(() => getTemplatesForShape(shape), [shape]);
+  const { shape, conversation, isMulti, pages, pageColor } = useCard();
+  // const templates = useMemo(() => getTemplatesForShape(shape), [shape]);
 
-  const contentLabel = conversation ? contentTabLabel(conversation, visibleNodes.length) : null;
+  const hasContent = !!conversation;
 
 // A new paste with nothing to choose must not leave the sheet on a tab that no longer exists.
 useEffect(() => {
-  if (tab === 'content' && !contentLabel) setTab('templates');
-}, [tab, contentLabel]);
+  if (tab === 'content' && !hasContent) setTab('templates');
+}, [tab, hasContent]);
 
 
   
+  /* Recent recommendations are paused.
   const recentTemplates = useMemo(() => {
     const byId = new Map(templates.map((t) => [t.id, t]));
     const resolved = recentIds.map((id) => byId.get(id)).filter((t): t is CardTemplate => !!t);
     return resolved.length > 0 ? resolved : templates.slice(0, 5);
   }, [recentIds, templates]);
+  */
 
   const translateY = useSharedValue(DRAG_RANGE);
   const startY = useSharedValue(DRAG_RANGE);
@@ -127,7 +146,10 @@ useEffect(() => {
   const setExpanded = (next: boolean) => {
     'worklet';
     isExpanded.value = next;
-    translateY.value = withTiming(next ? 0 : DRAG_RANGE, TIMING);
+    if (!next) runOnJS(setDockReady)(false);
+    translateY.value = withTiming(next ? 0 : DRAG_RANGE, TIMING, (finished) => {
+      if (finished && next) runOnJS(setDockReady)(true);
+    });
     runOnJS(setExpandedUI)(next);
   };
 
@@ -142,6 +164,7 @@ useEffect(() => {
   const pan = Gesture.Pan()
     .activeOffsetY([-10, 10])
     .onStart(() => {
+      cancelAnimation(translateY);
       startY.value = translateY.value;
     })
     .onUpdate((e) => {
@@ -154,7 +177,7 @@ useEffect(() => {
 
   const handleSelectTemplate = (next: CardTemplate) => {
     onSelectTemplate(next);
-    recordTemplateUsed(next.id);
+    // recordTemplateUsed(next.id);
   };
 
   const sheetStyle = useAnimatedStyle(() => ({
@@ -164,17 +187,21 @@ useEffect(() => {
   const arrowStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${interpolate(translateY.value, [0, DRAG_RANGE], [180, 0])}deg` }],
   }));
-  const dockStyle = useAnimatedStyle(() => ({ opacity: interpolate(translateY.value, [0, DRAG_RANGE * 0.55], [1, 0]) }));
-
   return (
-    <Animated.View
+    <>
+    {expandedUI && (
+      <View style={styles.backdrop} onStartShouldSetResponder={() => true} accessible={false}>
+        <BlurView pointerEvents="none" intensity={100} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      </View>
+    )}
+    <Animated.View accessibilityViewIsModal={expandedUI} onLayout={onSheetReady}
       style={[
         styles.sheet,
         { height: EXPANDED_HEIGHT, paddingBottom: Spacing.md + insets.bottom },
         sheetStyle,
       ]}
     >
-      {expandedUI && <BlurView intensity={100} tint="dark" experimentalBlurMethod="dimezisBlurView" style={styles.focusBackdrop} />}
+
       <GestureDetector gesture={pan}>
         <View>
           <View style={styles.handleRow}>
@@ -190,14 +217,18 @@ useEffect(() => {
             )}
           </View>
 
-          {!expandedUI && (
+          {/*{!expandedUI && (
             <TemplateSection
               title="For you"
+              compact
+              saved={library.templates}
+              onDelete={id => library.remove(id).catch(() => showToast('Could not delete template.', 'error'))}
               templates={recentTemplates}
               selectedId={selectedTemplateId}
               onSelect={handleSelectTemplate}
             />
-          )}
+          )} */}
+          {!expandedUI && <LayoutPicker compact kind={shape} selected={template} onSelect={handleSelectTemplate} />}
 
           {expandedUI && (
             <>
@@ -208,9 +239,9 @@ useEffect(() => {
                   <Pressable onPress={() => setTab('adjust')} style={styles.tab}>
                   <Text style={[styles.tabLabel, tab === 'adjust' && styles.tabLabelActive]}>Adjust</Text>
                 </Pressable>
-                {contentLabel && (
+                {hasContent && (
                   <Pressable onPress={() => setTab('content')} style={styles.tab}>
-                    <Text style={[styles.tabLabel, tab === 'content' && styles.tabLabelActive]}>{contentLabel}</Text>
+                    <Text style={[styles.tabLabel, tab === 'content' && styles.tabLabelActive]}>Edit</Text>
                   </Pressable>
                 )}
               </View>
@@ -222,7 +253,7 @@ useEffect(() => {
       {expandedUI && (
         <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} showsVerticalScrollIndicator={false}>
           <View style={tab === 'templates' ? undefined : styles.inactiveTab}>
-            <TemplatesTab selectedTemplateId={selectedTemplateId} onSelect={handleSelectTemplate} />
+            <TemplatesTab library={library} selectedTemplateId={selectedTemplateId} onSelect={handleSelectTemplate} />
           </View>
           <View style={tab === 'adjust' ? undefined : styles.inactiveTab}>
             <GuestLock>
@@ -241,27 +272,30 @@ useEffect(() => {
             />
             </GuestLock>
           </View>
-              {contentLabel && (
+              {hasContent && (
                 <View style={tab === 'content' ? undefined : styles.inactiveTab}>
                   <ContentTab />
                 </View>
               )}
         </ScrollView>
       )}
-      <Animated.View pointerEvents="none" style={[styles.dockedPreview, dockStyle]}>
+      {dockReady && dockedPreviewMaxHeight > 48 && <View pointerEvents="none" style={styles.dockedPreview}>
 
         {isMulti && pages.length > 0 ? (
-        <DockedPagesPreview pages={pages} template={template} pageColor={pageColor} />
+        <DockedPagesPreview pages={pages} template={template} pageColor={pageColor} maxHeight={dockedPreviewMaxHeight} />
       ) : (
-        <DockedCardPreview tweet={tweet} template={template} cardColorOverride={cardColor} cardRadius={cardRadius} cardPadding={cardPadding} cardBackgroundImageUri={cardBackgroundImageUri} backgroundColor={backgroundColor} backgroundImageUri={backgroundImageUri} backgroundImageBlur={backgroundImageBlur} cardBackgroundImageBlur={cardBackgroundImageBlur} />
+        <DockedCardPreview frameRatio={frameRatio} tweet={tweet} template={template} cardColorOverride={cardColor} cardRadius={cardRadius} cardPadding={cardPadding} cardBackgroundImageUri={cardBackgroundImageUri} backgroundColor={backgroundColor} backgroundImageUri={backgroundImageUri} backgroundImageBlur={backgroundImageBlur} cardBackgroundImageBlur={cardBackgroundImageBlur} maxHeight={dockedPreviewMaxHeight} />
       )}
-      </Animated.View>
+      </View>}
     </Animated.View>
+    </>
   );
 });
 
 const styles = StyleSheet.create({
+  backdrop: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
   sheet: {
+    zIndex: 11,
     position: 'absolute',
     left: 0,
     right: 0,
@@ -294,7 +328,6 @@ const styles = StyleSheet.create({
   tabLabelActive: { color: Colors.TEXT_HIGH, borderBottomWidth: 2, borderBottomColor: Colors.PRIMARY },
   content: { marginTop: Spacing.md },
   contentInner: { paddingBottom: Spacing.lg },
-  focusBackdrop: { position: 'absolute', top: -SCREEN_HEIGHT, bottom: EXPANDED_HEIGHT, left: -Spacing.md, right: -Spacing.md },
-  dockedPreview: { position: 'absolute', bottom: EXPANDED_HEIGHT + Spacing.xl, left: 0, right: 0, zIndex: 2 },
+  dockedPreview: { position: 'absolute', bottom: EXPANDED_HEIGHT + Spacing.sm, left: 0, right: 0, zIndex: 2 },
   inactiveTab: { display: 'none' },
 });

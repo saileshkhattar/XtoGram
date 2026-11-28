@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { getAccessToken, getRefreshToken, saveTokens, clearTokens, getDeviceId, saveGuestToken, isGuestMode } from '../utils/auth';
 import { apiFetch } from '../utils/api';
 
-type User = { id: string; email: string; name: string; emailVerified: boolean } | null;
+type User = { id: string; email: string; name: string; emailVerified: boolean; provider: 'password' | 'google' } | null;
 
 type AuthContextType = {
   user: User;
@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const access = await getAccessToken();
       const refresh = await getRefreshToken();
       if (access && refresh) {
-        setUser({} as User);
+        try { setUser(await apiFetch('/api/account')); } catch { await clearTokens(); }
       } else if (await isGuestMode()) {
         try {
           await continueAsGuest();

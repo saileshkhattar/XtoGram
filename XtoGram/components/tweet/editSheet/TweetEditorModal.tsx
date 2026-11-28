@@ -1,7 +1,10 @@
+import { photoGallery, sourceUrl } from '../../../utils/photoGallery';
 import { useEffect, useState } from 'react';
 import {
-  Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Switch, View,
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { PhotoViewer } from './PhotoViewer';
 import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Colors, FontSize, Radius, Spacing } from '../../../constants/theme';
@@ -15,11 +18,12 @@ const MAX_CHARS = 5000;
 type Draft = { text: string; media: TweetMedia[] };
 
 const sameMedia = (a: TweetMedia[], b: TweetMedia[]) =>
-  a.length === b.length && a.every((m, i) => m.url === b[i].url);
+  a.length === b.length && a.every((m, i) => m.url === b[i].url && m.fit === b[i].fit);
 
-export function TweetEditorModal({ node, onClose }: { node: Tweet | null; onClose: () => void }) {
+export function TweetEditorModal({ node, initialPhoto, onClose }: { node: Tweet | null; initialPhoto?: TweetMedia; onClose: () => void }) {
   const { overrides, setOverride, resetOverride } = useCard();
   const { showToast } = useToast();
+  const [viewing, setViewing] = useState<TweetMedia | null>(null);
   const [target, setTarget] = useState<'tweet' | 'quote'>('tweet');
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
 
@@ -27,11 +31,12 @@ export function TweetEditorModal({ node, onClose }: { node: Tweet | null; onClos
   useEffect(() => {
     if (!node) return;
     const current = applyOverrides(node, overrides);
-    const next: Record<string, Draft> = { [node.id]: { text: current.text, media: current.media } };
+    const next: Record<string, Draft> = { [node.id]: { text: current.text, media: current.media.slice(0, MAX_PHOTOS) } };
     if (current.quotedTweet) {
-      next[current.quotedTweet.id] = { text: current.quotedTweet.text, media: current.quotedTweet.media };
+      next[current.quotedTweet.id] = { text: current.quotedTweet.text, media: current.quotedTweet.media.slice(0, MAX_PHOTOS) };
     }
     setDrafts(next);
+    setViewing(initialPhoto ?? null);
     setTarget('tweet');
   }, [node?.id]);
 
@@ -61,15 +66,29 @@ export function TweetEditorModal({ node, onClose }: { node: Tweet | null; onClos
     for (const t of quote ? [node, quote] : [node]) {
       const d = drafts[t.id];
       if (!d) continue;
-      if (d.text === t.text && sameMedia(d.media, t.media)) resetOverride(t.id);   // back to the original
+      if (d.text === t.text && sameMedia(d.media, t.media.slice(0, MAX_PHOTOS))) resetOverride(t.id);   // back to the original
       else setOverride(t.id, { text: d.text, media: d.media });
     }
     onClose();
   };
 
+  const photos = photoGallery(original.media, draft.media);
+  const fit = draft.media.length > 0 && draft.media.every(m => m.fit === 'contain');
+  function toggle(photo: TweetMedia) {
+    const selected = draft.media.some(m => sourceUrl(m) === sourceUrl(photo));
+    if (selected) update({ media: draft.media.filter(m => sourceUrl(m) !== sourceUrl(photo)) });
+    else if (draft.media.length < MAX_PHOTOS) update({ media: [...draft.media, photo] });
+    else showToast('Deselect a photo to add another.');
+  }
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <Modal visible animationType="slide" onRequestClose={() => viewing ? setViewing(null) : onClose()}>
+      <SafeAreaProvider style={s.root}>
+      {viewing ? <PhotoViewer photo={viewing} onClose={() => setViewing(null)} onCrop={photo => {
+        const i = draft.media.findIndex(m => sourceUrl(m) === sourceUrl(viewing));
+        if (i < 0 && draft.media.length >= MAX_PHOTOS) { showToast('Deselect a photo before adding the crop.'); return; }
+        update({ media: i < 0 ? [...draft.media, photo] : draft.media.map((m,j) => j === i ? photo : m) });
+        setViewing(null);
+      }} /> : <SafeAreaView style={s.root}><KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.header}>
           <Pressable onPress={onClose} hitSlop={10}><Text style={s.link}>Cancel</Text></Pressable>
           <Text style={s.title}>Edit tweet</Text>
@@ -87,6 +106,25 @@ export function TweetEditorModal({ node, onClose }: { node: Tweet | null; onClos
             </View>
           )}
 
+          <Text style={s.label}>Photos ({draft.media.length} of {MAX_PHOTOS} selected)</Text>
+          <View style={s.fitRow}><Text style={s.title}>Fit whole images</Text>
+            <Switch accessibilityLabel="Fit whole images" disabled={!draft.media.length} value={fit}
+              onValueChange={enabled => update({media: draft.media.map(m => ({...m, fit: enabled ? 'contain' : 'cover'}))})} />
+          </View>
+          <ScrollView horizontal contentContainerStyle={{gap: Spacing.sm}}>
+            {photos.map(photo => {
+              const index = draft.media.findIndex(m => sourceUrl(m) === sourceUrl(photo));
+              return <View key={sourceUrl(photo)}>
+                <Pressable accessibilityLabel="View or crop photo" onPress={() => setViewing(photo)}>
+                  <Image source={{uri: photo.url}} style={s.thumb} /></Pressable>
+                <Pressable accessibilityRole="checkbox" accessibilityState={{checked: index >= 0}} onPress={() => toggle(photo)} style={s.photoAction}>
+                  <Text style={s.link}>{index >= 0 ? 'Selected ' + (index + 1) : 'Select'}</Text>
+                </Pressable>
+              </View>;
+            })}
+            <Pressable onPress={addPhotos} style={[s.thumb,s.add]}><Feather name="plus" size={22} color={Colors.TEXT_HIGH}/><Text style={s.link}>Add</Text></Pressable>
+          </ScrollView>
+          {photos.length > 0 && <Text style={s.link}>Tap a photo to view or crop it.</Text>}
           <Text style={s.label}>Text</Text>
           <TextInput
             multiline
@@ -99,35 +137,21 @@ export function TweetEditorModal({ node, onClose }: { node: Tweet | null; onClos
             style={s.input}
           />
 
-          <Text style={s.label}>Photos ({draft.media.length}/{MAX_PHOTOS})</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm }}>
-            {draft.media.map((m, i) => (
-              <View key={`${m.url}-${i}`}>
-                <Image source={{ uri: m.url }} style={s.thumb} />
-                <Pressable style={s.remove} hitSlop={8} onPress={() => update({ media: draft.media.filter((_, j) => j !== i) })}>
-                  <Feather name="x" size={14} color="#fff" />
-                </Pressable>
-              </View>
-            ))}
-            {draft.media.length < MAX_PHOTOS && (
-              <Pressable onPress={addPhotos} style={[s.thumb, s.add]}>
-                <Feather name="plus" size={22} color={Colors.TEXT_MED} />
-              </Pressable>
-            )}
-          </ScrollView>
-
-          <Pressable onPress={() => update({ text: original.text, media: original.media })} style={{ marginTop: Spacing.lg }}>
+          <Pressable onPress={() => update({ text: original.text, media: original.media.slice(0, MAX_PHOTOS) })} style={{ marginTop: Spacing.lg }}>
             <Text style={s.reset}>Reset to original</Text>
           </Pressable>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingView></SafeAreaView>}
+      </SafeAreaProvider>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
+  fitRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  photoAction: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   root: { flex: 1, backgroundColor: Colors.BG_BASE },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 56, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
   title: { color: Colors.TEXT_HIGH, fontSize: FontSize.body, fontWeight: '700' },
   link: { color: Colors.TEXT_MED, fontSize: FontSize.body },
   done: { color: Colors.PRIMARY, fontWeight: '700' },

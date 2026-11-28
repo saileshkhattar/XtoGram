@@ -3,6 +3,7 @@ import { computeStack, getNodeRoles, type StackItem } from "./stack";
 import type { CardTemplate } from "./types";
 import type { Tweet } from "../../../types/tweet";
 import { splitTweetForPages } from "./split";
+import type { ElementAdjustments } from './adjustments';
 export const MEDIA_MAX_HEIGHT = 700;      // keeps a tall photo from filling a whole page
 
 export const PAGE_WIDTH = 1080;
@@ -20,9 +21,30 @@ export type PagePlan = {
   series: Page[];               // one page per node
 };
 
-type PlanArgs = { nodes: Tweet[]; template: CardTemplate; fontMgr: SkTypefaceFontProvider; cardPadding?: number };
+type PlanArgs = { nodes: Tweet[]; template: CardTemplate; fontMgr: SkTypefaceFontProvider; cardPadding?: number; adjustments?: ElementAdjustments };
 
-export function planPages(args: PlanArgs): PagePlan {
+function chapterLabel(index: number, total: number) {
+  return [index + 1, total].map(n => String(n).padStart(2, '0')).join(' / ');
+}
+
+export function presentationNodes(nodes: Tweet[], template: CardTemplate): Tweet[] {
+  const layout = template.id.split('~')[0];
+  if (layout === 'chapter-thread' || layout === 'numbered-thread') {
+    return nodes.map((n, i) => ({ ...n, chapterLabel: chapterLabel(i, nodes.length) }));
+  }
+  if (layout === 'spotlight-reply') {
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    return nodes.map(n => ({ ...n, parentTweet: (n.inReplyToId && byId.get(n.inReplyToId)) || n.parentTweet }));
+  }
+  if (layout === 'dialogue-reply') {
+    const speakers = [...new Set(nodes.map(n => n.author.handle.toLowerCase()))];
+    return nodes.map(n => ({ ...n, dialogueSide: speakers.indexOf(n.author.handle.toLowerCase()) % 2 === 1 ? 'right' : 'left' }));
+  }
+  return nodes;
+}
+
+export function planPages(input: PlanArgs): PagePlan {
+  const args = { ...input, nodes: presentationNodes(input.nodes, input.template) };
   // Lay out at a wider virtual width (1080 / scale), then draw shrunk: the page stays edge to edge.
   let fitScale: number | null = null;
   let onePage: Page | null = null;
@@ -47,6 +69,7 @@ export function planPages(args: PlanArgs): PagePlan {
       pageWidth: PAGE_WIDTH,
       pageHeight: PAGE_HEIGHT,
       mediaMaxHeight: MEDIA_MAX_HEIGHT,
+      adjustments: args.adjustments,
     }).map((part): Page => {
       const stack = computeStack({
         nodes: [part.tweet],
@@ -56,11 +79,20 @@ export function planPages(args: PlanArgs): PagePlan {
         cardPadding: args.cardPadding,
         cardWidth: PAGE_WIDTH,
         mediaMaxHeight: MEDIA_MAX_HEIGHT,
+        adjustments: args.adjustments,
       });
       return { items: stack.items, scale: 1, contentHeight: stack.height };
     }),
   );
 
+  if (args.template.id.startsWith('chapter-thread')) {
+    series.forEach((page, index) => {
+      for (const item of page.items) {
+        const marker = item.layout.positioned.find(p => p.element.id === 'chapter');
+        if (marker) marker.data = { ...marker.data, chapterLabel: chapterLabel(index, series.length) };
+      }
+    });
+  }
   if (args.template.rail) {
   series.forEach((p, i) => {
     p.railTop = i > 0;                       

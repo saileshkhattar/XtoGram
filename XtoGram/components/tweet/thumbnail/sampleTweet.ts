@@ -1,12 +1,12 @@
 import type { Tweet } from '../../../types/tweet';
-import { Image } from 'react-native';
+import { Asset } from 'expo-asset';
 
 // Bundled locally so template thumbnails remain stable and render offline.
 // Keep these assets square/landscape; ImageGrid crops them consistently.
-const SAMPLE_MEDIA = [
-  Image.resolveAssetSource(require('../../../assets/placeholders/sample-city.jpg')).uri,
-  Image.resolveAssetSource(require('../../../assets/placeholders/sample-mountains.jpg')).uri,
-  Image.resolveAssetSource(require('../../../assets/placeholders/sample-desk.jpg')).uri,
+const SAMPLE_MEDIA_MODULES = [
+  require('../../../assets/placeholders/sample-city.jpg'),
+  require('../../../assets/placeholders/sample-mountains.jpg'),
+  require('../../../assets/placeholders/sample-desk.jpg'),
 ];
 
 
@@ -32,7 +32,7 @@ export const THUMBNAIL_SAMPLE_TWEET: Tweet = {
     verifiedType: 'blue',
     followers: 10234,
   },
-  media: SAMPLE_MEDIA.map((url) => ({ url, width: 1200, height: 800 })),
+  media: [],
   hashtags: [],
   mentions: [],
   quotedTweet: null,
@@ -53,3 +53,33 @@ export const THUMBNAIL_SAMPLE_QUOTE_TWEET: Tweet = {
     media: [],
   },
 };
+
+// Skia needs a readable file URI, while React Native's resolved asset URI can
+// be an Android resource URI. Materialising these bundled files keeps every
+// thumbnail deterministic and prevents ImageGrid's placeholder tiles.
+export async function getThumbnailSample(quote: boolean): Promise<Tweet> {
+  const assets = await Asset.loadAsync(SAMPLE_MEDIA_MODULES);
+  const media = assets.map((asset) => ({
+    url: asset.localUri ?? asset.uri,
+    width: asset.width ?? 1200,
+    height: asset.height ?? 800,
+  }));
+  const author = { ...THUMBNAIL_SAMPLE_TWEET.author, avatar: media[0]?.url ?? THUMBNAIL_SAMPLE_TWEET.author.avatar };
+  const base = { ...THUMBNAIL_SAMPLE_TWEET, author, media };
+
+  if (!quote) return base;
+
+  return {
+    ...base,
+    id: THUMBNAIL_SAMPLE_QUOTE_TWEET.id,
+    text: THUMBNAIL_SAMPLE_QUOTE_TWEET.text,
+    isQuote: true,
+    media: [],
+    quotedTweet: {
+      ...base,
+      id: 'thumbnail-sample-quoted',
+      author: { ...author, name: 'Another User', handle: '@anotheruser', avatar: media[1]?.url ?? author.avatar },
+      media: media.slice(0, 2),
+    },
+  };
+}

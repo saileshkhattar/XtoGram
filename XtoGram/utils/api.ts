@@ -53,6 +53,7 @@ export async function apiFetch(path: string, options: RequestInit = {}, retry = 
     error.code = err.code;
     throw error;
   }
+  if (res.status === 204) return null;
   return res.json();
 }
 

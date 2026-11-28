@@ -12,6 +12,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { PositionedElement } from '../scene/Layoutengine';
 import { DraggableElement } from './DraggableElement';
+import { LEGACY_FREEFORM_EDITOR_ENABLED } from './legacyFeatureFlag';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -26,6 +27,11 @@ type Props = {
 };
 
 export function ElementOverlay({ positioned, scale, selectedElementId, onSelect, onCommitPosition }: Props) {
+  // This module remains available only for a future canvas editor. Keep the
+  // kill switch at the render boundary as well as in CardContext so a future
+  // import cannot accidentally restore draggable editing for v1 users.
+  if (!LEGACY_FREEFORM_EDITOR_ENABLED) return null;
+
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {positioned.map((entry) => {

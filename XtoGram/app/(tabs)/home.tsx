@@ -1,6 +1,9 @@
+import { PreparingCard } from '../../components/tweet/PreparingCard';
+import { Feather } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
+  Text,
   StyleSheet,
   Animated,
   Easing,
@@ -9,7 +12,7 @@ import {
   Keyboard,
   ScrollView,
   Dimensions,
-  LayoutAnimation,
+  Pressable,
 } from 'react-native';
 import TopNavBar from '../../components/ui/TopNavbar';
 import HomeHero from '../../components/tweet/HomeHero';
@@ -18,6 +21,7 @@ import { EditSheet, type EditSheetHandle, PEEK_HEIGHT } from '../../components/t
 import { Colors, Spacing } from '../../constants/theme';
 import { useCard } from '../../context/CardContext';
 import ScatteredIcons from '../../utils/scatteredIcons';
+import { imageUrisOf, loadImage } from '../../components/tweet/skia/imageCache';
 import { fetchTweetByUrl } from '../../utils/tweetApi';
 import { saveImageToLibrary, shareImage } from '../../components/tweet/exportCard';
 import { useAuth } from '../../context/AuthContext';
@@ -25,12 +29,16 @@ import GuestBanner from '../../components/ui/GuestBanner';
 import { useToast } from '../../context/ToastContext';
 import { PagePager } from '../../components/tweet/scene/PagePager';
 import IconButton from '../../components/ui/iconButton';
-import { ContentChip } from '../../components/tweet/ContentChip';
 import { SeriesExporter, type SeriesExporterHandle } from '../../components/tweet/scene/SeriesExporter';
+import { useUserTemplates } from '../../hooks/useUserTemplates';
+import { SaveTemplateModal } from '../../components/tweet/templatePicker/SaveTemplateModal';
 
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const PREVIEW_WIDTH = SCREEN_WIDTH - Spacing.screen * 2;
+// Both single cards and carousel pages share this width budget so switching
+// content shape does not make the result jump horizontally.
+const RESULT_CHROME_HEIGHT = 128;
 
 export default function Home() {
   const [url, setUrl] = useState('');
@@ -38,9 +46,14 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [isCardReady, setIsCardReady] = useState(false);
+  const [generation, setGeneration] = useState(0);
+  const [readyCard, setReadyCard] = useState(-1);
+  const [readySheet, setReadySheet] = useState(-1);
+  const [workspaceHeight, setWorkspaceHeight] = useState(0);
+  const [frameRatio, setFrameRatio] = useState(0.8);
   const [stage, setStage] = useState({ w: 0, h: 0 });
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
 
   const {
     tweet,
@@ -65,10 +78,13 @@ export default function Home() {
     isMulti, 
     pages, 
     pageColor,
+    isPlanning,
   } = useCard();
 
-  const { setGuestRemaining } = useAuth();
+  const { setGuestRemaining, isGuest } = useAuth();
   const { showToast } = useToast();
+  const library = useUserTemplates();
+
 
 
 
@@ -77,7 +93,8 @@ export default function Home() {
   const scatterFade = useRef(new Animated.Value(0)).current;
   const lastFetch = useRef<{ url: string; at: number } | null>(null);
   const exporterRef = useRef<SeriesExporterHandle>(null);
-  const handleCardReady = useCallback(() => setIsCardReady(true), []);
+  const handleCardReady = useCallback(() => setReadyCard(current => Math.max(current, generation)), [generation]);
+  const handleSheetReady = useCallback(() => setReadySheet(current => Math.max(current, generation)), [generation]);
 
   useEffect(() => {
     Animated.timing(scatterFade, {
@@ -94,9 +111,7 @@ export default function Home() {
     return () => { a.remove(); b.remove(); };
   }, []);
 
-  useEffect(() => {
-  if (isMulti) setIsCardReady(true);
-}, [isMulti, conversation]);
+
 
   const handleSubmit = async () => {
     const trimmed = url.trim();
@@ -105,12 +120,14 @@ export default function Home() {
     if (conversation && last && last.url === trimmed && Date.now() - last.at < 60_000) return;
     Keyboard.dismiss();
     setError('');
-    setIsCardReady(false);
+
     setLoading(true);
     try {
       const data = await fetchTweetByUrl(trimmed);
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setGeneration(current => current + 1);
       setConversation(data);
+      const selected = data.nodes.slice(data.defaultRange.start, data.defaultRange.end + 1);
+      await Promise.all([...new Set(selected.flatMap(imageUrisOf))].map(loadImage));
       lastFetch.current = { url: trimmed, at: Date.now() };
       if (data.more.budgetExhausted || data.more.truncatedByPageCap) {
         showToast('Part of this conversation could not be loaded.');
@@ -173,6 +190,10 @@ export default function Home() {
   }
   };
 
+  const resultPreviewWidth = stage.h > 0
+    ? Math.min(PREVIEW_WIDTH, Math.max(152, (stage.h - RESULT_CHROME_HEIGHT) * 0.8))
+    : PREVIEW_WIDTH;
+
   return (
       <View style={styles.root}>
       <ScatteredIcons fadeIn={scatterFade} />
@@ -180,15 +201,9 @@ export default function Home() {
 
       <TopNavBar title="Home" showBack={false} />
       <GuestBanner />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          scrollEnabled={!tweet}
-        >
+      <KeyboardAvoidingView onLayout={(event) => setWorkspaceHeight(event.nativeEvent.layout.height)} style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {tweet ? (
+          <View style={styles.generatedContent}>
           <HomeHero
             url={url}
             onChangeUrl={(text) => {
@@ -198,29 +213,41 @@ export default function Home() {
             error={error}
             loading={loading}
             onSubmit={handleSubmit}
-            compact={isCardReady}
+            compact
           />
-
-          <ContentChip onPress={() => editSheetRef.current?.expand('content')} />
-
+          <View style={styles.actions}>
+            <Pressable accessibilityRole="button" style={styles.editButton} onPress={() => editSheetRef.current?.expand('content')}>
+              <Feather name="edit-3" size={16} color={Colors.BG_BASE} /><Text style={styles.editLabel}>Edit</Text>
+            </Pressable>
+            {!isGuest && <Pressable accessibilityRole="button" style={styles.saveTemplate} onPress={() => setSaveTemplateOpen(true)}>
+              <Feather name="bookmark" size={16} color={Colors.TEXT_HIGH} /><Text style={styles.saveTemplateText}>Save template</Text>
+            </Pressable>}
+          </View>
           <View
-            style={{ flex: 1 }}
+            style={styles.previewStage}
             onLayout={(e) => {
-              if (!keyboardOpen) setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+              if (keyboardOpen) return;
+              const { width, height } = e.nativeEvent.layout;
+              setStage((current) =>
+                Math.abs(current.w - width) < 1 && Math.abs(current.h - height) < 1
+                  ? current
+                  : { w: width, h: height },
+              );
             }}
           >
             {stage.h > 0 && (isMulti ? (
-              <View style={{ alignItems: 'center', gap: Spacing.md }}>
+                <View style={styles.pagerStage}>
                 <PagePager
-                  key={`${conversation?.focusTweetId}-${selection?.start}-${selection?.end}-${pages.length}`}
+                  onReady={handleCardReady}
+                  key={`${generation}-${conversation?.focusTweetId}-${selection?.start}-${selection?.end}-${pages.length}`}
                   pages={pages}
                   template={selectedTemplate}
-                  width={Math.min(PREVIEW_WIDTH, Math.max(120, (stage.h - 90) * 0.8))}
+                  width={resultPreviewWidth}
                   pageColor={pageColor}
                 />
                 <View style={{ flexDirection: 'row', gap: Spacing.md }}>
                   <IconButton name="sliders" onPress={() => editSheetRef.current?.expand('adjust')} />
-                  <IconButton name="edit-3" onPress={() => showToast('Editing a series is coming soon.')} />
+                  <IconButton name="edit-3" onPress={() => editSheetRef.current?.expand('content')} />
                   <IconButton name="download" onPress={handleSaveSeries} />
                   <IconButton name="share-2" onPress={() => showToast('Sharing a series is coming soon.')} />
                 </View>
@@ -228,11 +255,12 @@ export default function Home() {
             ) : (
               tweet && (
                 <CardResult
-                  key={tweet.id}
+                  key={`${generation}-${tweet.id}`}
                   ref={cardResultRef}
                   tweet={tweet}
-                  previewWidth={PREVIEW_WIDTH}
-                  availableHeight={stage.h}
+                  previewWidth={stage.w}
+                  onFrameRatioChange={setFrameRatio}
+                  availableHeight={stage.h - Spacing.xs * 2}
                   template={selectedTemplate}
                   onSave={handleSave}
                   onShare={handleShare}
@@ -252,15 +280,33 @@ export default function Home() {
               )
             ))}
           </View>
-
-
-        </ScrollView>
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <HomeHero
+              url={url}
+              onChangeUrl={(text) => {
+                setUrl(text);
+                if (error) setError('');
+              }}
+              error={error}
+              loading={loading}
+              onSubmit={handleSubmit}
+              compact={false}
+            />
+          </ScrollView>
+        )}
       </KeyboardAvoidingView>
 
 
       {tweet && (
         <EditSheet
+          key={generation}
+          library={library}
+          onSheetReady={handleSheetReady}
           ref={editSheetRef}
+          workspaceHeight={workspaceHeight}
+          frameRatio={frameRatio}
           tweet={tweet}
           template={selectedTemplate}
           selectedTemplateId={selectedTemplate.id}
@@ -280,6 +326,15 @@ export default function Home() {
           cardBackgroundImageBlur={cardBackgroundImageBlur}
         />
       )}
+      {(loading || isPlanning || (tweet && (readyCard !== generation || readySheet !== generation))) && (
+        <PreparingCard label={isPlanning ? 'Updating cards...' : 'Preparing card...'} />
+      )}
+      <SaveTemplateModal
+        visible={saveTemplateOpen}
+        library={library}
+        defaultName={`${selectedTemplate.name} style`}
+        onClose={() => setSaveTemplateOpen(false)}
+      />
     </View>
   );
 }
@@ -295,4 +350,18 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.md + PEEK_HEIGHT,
   },
+  generatedContent: {
+    flex: 1,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.md,
+    paddingBottom: PEEK_HEIGHT + Spacing.md,
+    gap: Spacing.md,
+  },
+  previewStage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.xs },
+  pagerStage: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
+  actions: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.sm },
+  editButton: { minHeight: 44, paddingHorizontal: 20, gap: 8, borderRadius: 12, alignItems: 'center', flexDirection: 'row', backgroundColor: Colors.PRIMARY },
+  editLabel: { color: Colors.BG_BASE, fontWeight: '700' },
+  saveTemplate: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, borderColor: Colors.BORDER, backgroundColor: Colors.SURFACE, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs }, saveTemplateText: { color: Colors.TEXT_HIGH, fontSize: 12, fontWeight: '700' },
+
 });

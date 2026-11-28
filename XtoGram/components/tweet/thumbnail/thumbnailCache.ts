@@ -35,11 +35,13 @@ function hashString(input: string): string {
 }
 
 
-export function getThumbnailCacheKey(template: CardTemplate): string {
-  const content = JSON.stringify({ palette: template.palette, elements: template.elements });
-  return `v2-${template.id}-${hashString(content)}`;
+export function getThumbnailCacheKey(template: CardTemplate, snapshot?: import('../templates/userTemplates').UserTemplateSnapshot): string {
+  const content = JSON.stringify({ palette: template.palette, elements: template.elements, snapshot });
+  // v4 invalidates snapshots made when the generator lived far outside the
+  // Android render window; those cached files can be valid PNGs but blank.
+  return `v5-${template.id}-${hashString(content)}`;
 }
 
 export function getElementThumbnailCacheKey(type: ElementType, variant: string, palette: Palette, cardWidth: number): string {
-  return `element-v1-${type}-${variant}-w${cardWidth}-${hashString(JSON.stringify(palette))}`;
+  return `element-v3-${type}-${variant}-w${cardWidth}-${hashString(JSON.stringify(palette))}`;
 }

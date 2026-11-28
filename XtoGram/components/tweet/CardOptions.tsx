@@ -43,12 +43,12 @@ export function CardOptions({
   // onInstagramPresetChange,
 }: Props) {
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, !enabled && { justifyContent: 'flex-end' }]}>
       <Pressable style={styles.checkboxRow} onPress={() => onToggle(!enabled)} hitSlop={8}>
-        <View style={[styles.checkbox, enabled && styles.checkboxChecked]}>
+        {enabled ? <View style={[styles.checkbox, enabled && styles.checkboxChecked]}>
           {enabled && <Feather name="check" size={14} color={Colors.BG_BASE} />}
-        </View>
-        <Text style={styles.checkboxLabel}>Frame</Text>
+        </View> : <Feather name="plus-square" size={16} color={Colors.TEXT_HIGH} />}
+        <Text style={styles.checkboxLabel}>{enabled ? 'Frame' : 'Add frame'}</Text>
       </Pressable>
 
       {enabled && (
@@ -95,7 +95,7 @@ export function CardOptions({
         onPress={() => onToggleInstagramPreview(!showInstagramPreview)}
         hitSlop={8}
       >
-        <View style={[styles.checkbox, showInstagramPreview && styles.checkboxChecked]}>
+        {enabled ? <View style={[styles.checkbox, showInstagramPreview && styles.checkboxChecked]}>
           {showInstagramPreview && <Feather name="check" size={14} color={Colors.BG_BASE} />}
         </View>
         <Text style={styles.checkboxLabel}>See as Instagram preview</Text>
@@ -124,7 +124,7 @@ export function CardOptions({
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm, width: '100%' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, width: '100%' },
   checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   checkbox: {
     width: 20,
@@ -137,10 +137,10 @@ const styles = StyleSheet.create({
   },
   checkboxChecked: { backgroundColor: Colors.PRIMARY, borderColor: Colors.PRIMARY },
   checkboxLabel: { color: Colors.TEXT_MED, fontSize: FontSize.bodySmall, fontWeight: '600' },
-  presetsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  presetsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   presetChip: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: Radius.full,
     borderWidth: 1,
     borderColor: Colors.BORDER,

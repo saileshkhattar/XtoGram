@@ -2,6 +2,7 @@ import type { SkTypefaceFontProvider } from "@shopify/react-native-skia";
 import { computeStack } from "./stack";
 import type { CardTemplate } from "./types";
 import type { Tweet } from "../../../types/tweet";
+import type { ElementAdjustments } from './adjustments';
 
 export type PagePart = { tweet: Tweet; showEngagement: boolean };
 
@@ -29,6 +30,7 @@ export function splitTweetForPages(a: {
   pageWidth: number;
   pageHeight: number;
   mediaMaxHeight: number;
+  adjustments?: ElementAdjustments;
 }): PagePart[] {
   const { tweet, showEngagement } = a;
 
@@ -41,6 +43,7 @@ export function splitTweetForPages(a: {
       cardPadding: a.cardPadding,
       cardWidth: a.pageWidth,
       mediaMaxHeight: a.mediaMaxHeight,
+      adjustments: a.adjustments,
     }).height <= a.pageHeight;
 
   if (fits(tweet, showEngagement)) return [{ tweet, showEngagement }];

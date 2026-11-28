@@ -1,10 +1,22 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { BottomTabBar } from '@react-navigation/bottom-tabs';
+import { SetTabBarLocked } from '../../context/TabBarInteraction';
 import { Tabs } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Colors } from '../../constants/theme';
 
 export default function TabsLayout() {
+  const [locked, setLocked] = useState(false);
   return (
+    <SetTabBarLocked.Provider value={setLocked}>
     <Tabs
+      tabBar={props => (
+        <View pointerEvents={locked ? 'none' : 'auto'} accessibilityElementsHidden={locked}
+          importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
+          <BottomTabBar {...props} />
+        </View>
+      )}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: Colors.PRIMARY_DIM,
@@ -31,5 +43,6 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    </SetTabBarLocked.Provider>
   );
 }

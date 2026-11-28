@@ -55,3 +55,11 @@ export async function sendPasswordResetEmail({
     `,
   });
 }
+
+export async function sendPasswordChangeCode(to: string, code: string): Promise<void> {
+  const { error } = await resend.emails.send({
+    from: env.emailFrom, to, subject: 'Your Xtogram password change code',
+    text: `Enter ${code} in Xtogram to change your password. This code expires in 10 minutes.`,
+  });
+  if (error) throw new Error('Could not send the verification code. Please try again.');
+}

@@ -47,6 +47,6 @@ export function useSkImage(uri?: string): SkImage | null {
 
 // Everything a tweet needs drawn: avatar, photos, and the same for nested quotes.
 export function imageUrisOf(tweet: Tweet): string[] {
-  const uris = [tweet.author.avatar, ...tweet.media.map((m) => m.url)].filter(Boolean);
+  const uris = [tweet.author.avatar, ...tweet.media.slice(0, 4).map((m) => m.url)].filter(Boolean);
   return tweet.quotedTweet ? [...uris, ...imageUrisOf(tweet.quotedTweet)] : uris;
 }
