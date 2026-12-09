@@ -10,6 +10,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
     passwordHash: { type: String },
+    googleId: { type: String, unique: true, sparse: true },
     passwordResetCode: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
     passwordResetAttempts: { type: Number, select: false },

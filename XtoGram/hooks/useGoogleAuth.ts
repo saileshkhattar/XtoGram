@@ -16,6 +16,7 @@ export function useGoogleAuth() {
       const { GoogleSignin, isSuccessResponse } = await import('@react-native-google-signin/google-signin');
       GoogleSignin.configure({ webClientId });
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      if (GoogleSignin.hasPreviousSignIn()) await GoogleSignin.signOut();
       const result = await GoogleSignin.signIn();
       if (!isSuccessResponse(result)) return;
       if (!result.data.idToken) throw new Error('Google did not return an ID token.');

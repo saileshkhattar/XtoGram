@@ -314,7 +314,7 @@ const setConversation = (c: ConversationResponse | null) => {
     if (!savedBase) return false;
     const nextTemplate = getTemplatesForShape(targetShape).find((item) => item.id === savedBase.id) ?? counterpartTemplate(savedBase, targetShape);
     setTemplate(nextTemplate);
-    setAdjustments(snapshot.adjustments);
+    setAdjustments(snapshot.adjustments ?? {});
     setAdjustmentHistory([]);
     setFrameColorOverride(snapshot.frameBackgroundColor);
     setTextColorOverride(snapshot.textColorOverride);
@@ -336,7 +336,7 @@ const setConversation = (c: ConversationResponse | null) => {
     || textColorOverride !== undefined
     || cardColorOverride !== undefined
     || cardRadius !== (frameEnabled ? 24 : 0)
-    || cardPadding !== PADDING
+    || cardPadding !== (shape === 'original' ? PADDING : 44)
     || backgroundImageBlur !== 0
     || cardBackgroundImageBlur !== 0
     || (!isMulti && !transparentCard)

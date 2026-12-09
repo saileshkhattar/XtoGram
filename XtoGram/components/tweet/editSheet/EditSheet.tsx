@@ -1,6 +1,5 @@
-import { SetTabBarLocked } from '../../../context/TabBarInteraction';
 import { LayoutPicker } from '../templatePicker/LayoutPicker';
-import { forwardRef, useContext, useImperativeHandle, useState,  useEffect} from 'react';
+import { forwardRef, useImperativeHandle, useState,  useEffect} from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Animated, {
@@ -102,13 +101,6 @@ export const EditSheet = forwardRef<EditSheetHandle, Props>(function EditSheet(
   const dockedPreviewMaxHeight = Math.max(0, workspaceHeight - EXPANDED_HEIGHT - Spacing.sm * 2);
   const [tab, setTab] = useState<EditSheetTab>('templates');
   const [expandedUI, setExpandedUI] = useState(false);
-  const setTabBarLocked = useContext(SetTabBarLocked);
-  useEffect(() => {
-    if (!expandedUI) return;
-    setTabBarLocked(true);
-    return () => setTabBarLocked(false);
-  }, [expandedUI, setTabBarLocked]);
-
   // const { recentIds, recordTemplateUsed } = useRecentTemplates();
 
   const { shape, conversation, isMulti, pages, pageColor } = useCard();
@@ -195,7 +187,7 @@ useEffect(() => {
         <BlurView pointerEvents="none" intensity={100} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       </View>
     )}
-    <Animated.View accessibilityViewIsModal={expandedUI} onLayout={onSheetReady}
+    <Animated.View onLayout={onSheetReady}
       style={[
         styles.sheet,
         { height: EXPANDED_HEIGHT, paddingBottom: Spacing.md + insets.bottom },

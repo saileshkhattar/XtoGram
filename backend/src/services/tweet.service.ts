@@ -127,8 +127,10 @@ export function parseTweet(t: any): Tweet {
     bookmarks: t.bookmarkCount || 0,
   };
 
-  const media: TweetMedia[] = (t.extendedEntities?.media || [])
-    .filter((m: any) => m.type === "photo")
+  const rawMedia = t.extendedEntities?.media;
+  const media: TweetMedia[] = (Array.isArray(rawMedia) ? rawMedia : [])
+    .filter((item) => ['photo', 'video', 'animated_gif'].includes(item?.type)
+      && typeof item.media_url_https === 'string' && item.media_url_https.trim())
     .map((m: any) => ({
       url: m.media_url_https,
       width: m.original_info?.width || 0,

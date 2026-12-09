@@ -9,12 +9,13 @@ import { setDefaultTemplate, type useUserTemplates } from '../../../hooks/useUse
 
 type Props = {
   visible: boolean;
+  requireDefault?: boolean;
   library: ReturnType<typeof useUserTemplates>;
   defaultName: string;
   onClose: () => void;
 };
 
-export function SaveTemplateModal({ visible, library, defaultName, onClose }: Props) {
+export function SaveTemplateModal({ visible, requireDefault = false, library, defaultName, onClose }: Props) {
   const { save, update, remove } = library;
   const { shape, captureTemplateSnapshot } = useCard();
   const templates = library.templates.filter(t => savedKind(t.snapshot) === shape);
@@ -30,11 +31,11 @@ export function SaveTemplateModal({ visible, library, defaultName, onClose }: Pr
       const snapshot = captureTemplateSnapshot();
       const result = id ? await update(id, snapshot) : await save(name.trim(), snapshot);
       onClose();
-      if (makeDefault) {
+      if (requireDefault || makeDefault) {
         try { await setDefaultTemplate('saved:' + result._id, shape); }
         catch { showToast('Template saved. Set it as default in Profile to try again.', 'error'); return; }
       }
-      showToast(makeDefault ? 'Saved as your default template.' : 'Template saved.', 'success');
+      showToast(requireDefault || makeDefault ? 'Saved as your default template.' : 'Template saved.', 'success');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not save template.', 'error');
     } finally { setBusy(false); }
@@ -49,7 +50,7 @@ export function SaveTemplateModal({ visible, library, defaultName, onClose }: Pr
         <View style={styles.row}><View style={styles.rowMain}>
           <Text style={styles.rowName}>Use by default for {postTypePlural[shape]}</Text>
           <Text style={styles.rowHint}>Apply this design the next time you paste or quick-share one.</Text>
-        </View><Switch accessibilityLabel={`Use by default for ${postTypePlural[shape]}`} value={makeDefault} onValueChange={setMakeDefault} disabled={busy} /></View>
+        </View><Switch accessibilityLabel={`Use by default for ${postTypePlural[shape]}`} value={requireDefault || makeDefault} onValueChange={setMakeDefault} disabled={busy || requireDefault} /></View>
         <Pressable disabled={busy} style={styles.primary} onPress={() => submit()}><Text style={styles.primaryText}>Save as new</Text></Pressable>
         {templates.length > 0 ? <><Text style={styles.section}>Update existing</Text>{templates.map((template) => <View key={template._id} style={styles.row}><Pressable style={styles.rowMain} disabled={busy} onPress={() => submit(template._id)}><Text style={styles.rowName}>{template.name}</Text><Text style={styles.rowHint}>Replace this template’s current style</Text></Pressable><Pressable onPress={() => remove(template._id).catch(() => showToast('Could not delete template.', 'error'))} hitSlop={8}><Text style={styles.delete}>Delete</Text></Pressable></View>)}</> : null}
         <Pressable onPress={onClose} style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>

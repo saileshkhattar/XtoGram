@@ -22,6 +22,13 @@ type Props = {
 const THUMB_WIDTH = 108;
 const THUMB_HEIGHT = 156;
 
+export function TemplateThumbSkeleton() {
+  return <View style={styles.wrap} accessible accessibilityLabel="Loading template preview" accessibilityState={{ busy: true }}>
+    <View style={[styles.swatch, styles.skeleton]} />
+    <Text style={styles.label}>{' '}</Text>
+  </View>;
+}
+
 export function TemplateThumb({ template, selected, onPress, snapshot, onDelete, compact }: Props) {
   const { uri: thumbnailUri, failed, retry } = useTemplateThumbnail(template, snapshot);
 
@@ -69,6 +76,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   image: { width: '100%', height: '100%' },
+  skeleton: { backgroundColor: Colors.SURFACE_RAISED, borderWidth: 1, borderColor: Colors.BORDER },
   label: { fontSize: FontSize.caption, color: Colors.TEXT_LOW, textAlign: 'center' },
   labelSelected: { color: Colors.TEXT_HIGH, fontWeight: '600' },
   retry: { color: Colors.TEXT_MED, fontSize: FontSize.caption, fontWeight: '600' },

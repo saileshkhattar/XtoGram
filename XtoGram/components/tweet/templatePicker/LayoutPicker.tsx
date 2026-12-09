@@ -5,16 +5,17 @@ import type { CardTemplate, TweetType } from '../scene/types';
 import { colorVariants, layoutChoices, layoutId, paletteId, withPalette } from '../templates/definations';
 import { TemplateThumb } from './TemplateThumb';
 
-type Props = { kind: TweetType; selected: CardTemplate; onSelect: (template: CardTemplate) => void; compact?: boolean };
+type Props = { kind: TweetType; selected: CardTemplate; onSelect: (template: CardTemplate) => void; compact?: boolean; children?: React.ReactNode; savedSelected?: boolean };
 
-export function LayoutPicker({ kind, selected, onSelect, compact }: Props) {
+export function LayoutPicker({ kind, selected, onSelect, compact, children, savedSelected }: Props) {
   const color = paletteId(selected);
   const layouts = useMemo(() => layoutChoices(kind, color), [kind, color]);
   return <View style={styles.group}>
     <Text style={styles.title}>Layouts</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      {children}
       {layouts.map(layout => <TemplateThumb key={layoutId(layout.id)} compact={compact} template={layout}
-        selected={layoutId(selected.id) === layoutId(layout.id)} onPress={() => onSelect(layout)} />)}
+        selected={!savedSelected && layoutId(selected.id) === layoutId(layout.id)} onPress={() => onSelect(layout)} />)}
     </ScrollView>
     {!compact && <>
       <Text style={styles.title}>Colors</Text>

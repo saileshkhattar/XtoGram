@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, Text } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, FontSize, Radius, Spacing } from '../constants/theme';
 
@@ -22,6 +23,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const hide = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
     Animated.timing(anim, {
       toValue: 0,
       duration: 200,
@@ -58,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {toast && (
         <Animated.View
-          pointerEvents="none"
+          pointerEvents="box-none"
           style={[
             styles.toast,
             {
@@ -71,7 +74,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             },
           ]}
         >
-          <Text style={styles.text}>{toast.message}</Text>
+          <Text pointerEvents="none" style={styles.text}>{toast.message}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss notification" onPress={hide} style={styles.close}>
+            <Feather name="x" size={18} color={Colors.TEXT_HIGH} />
+          </Pressable>
         </Animated.View>
       )}
     </ToastContext.Provider>
@@ -96,8 +102,10 @@ const styles = StyleSheet.create({
     borderColor: Colors.BORDER,
     borderLeftWidth: 4,
     borderRadius: Radius.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: Spacing.md,
   },
-  text: { color: Colors.TEXT_HIGH, fontSize: FontSize.bodySmall },
+  text: { flex: 1, paddingVertical: Spacing.md, color: Colors.TEXT_HIGH, fontSize: FontSize.bodySmall },
+  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

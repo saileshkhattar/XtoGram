@@ -43,7 +43,7 @@ export default function ChangePassword() {
         await apiFetch('/api/account/password', { method: 'PUT', body: JSON.stringify({ currentPassword, newPassword, otp }) });
         showToast('Password updated. Sign in with your new password.', 'success');
         await logout();
-        router.replace('/login');
+        router.replace('/landing');
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Please try again.');
@@ -54,6 +54,7 @@ export default function ChangePassword() {
   }
 
   if (isLoading) return null;
+  if (!user && !busy) return <Redirect href="/landing" />;
   if (user?.provider !== 'password' && !busy) return <Redirect href="/(tabs)/profile" />;
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: Colors.BG_BASE }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <TopNavBar title="Change password" />

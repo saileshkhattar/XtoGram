@@ -149,19 +149,27 @@ export async function loginWithGoogle(
     audience: env.googleClientId,
   }).catch(() => { throw new AppError("Google sign-in could not be verified. Check the configured Web client ID.", 401); });
   const payload = ticket.getPayload();
-  if (!payload?.email || !payload.email_verified) {
+  if (!payload?.sub || !payload.email || payload.email_verified !== true) {
     throw new AppError("Invalid Google token", 401);
   }
 
-  let user = await User.findOne({ email: payload.email });
-  if (user?.provider === "password") throw new AppError("This email uses password sign-in. Log in with your password or reset it.", 409);
+  const email = payload.email.trim().toLowerCase();
+  let user = await User.findOne({ googleId: payload.sub });
   if (!user) {
-    user = await User.create({
-      email: payload.email,
-      name: payload.name || "",
-      provider: "google",
-      emailVerified: true, 
-    });
+    const existing = await User.findOne({ email });
+    if (existing) {
+      if (existing.provider === "password") {
+        if (!existing.emailVerified) throw new AppError("Sign in with your password and verify your email before using Google.", 409);
+        if (!email.endsWith("@gmail.com") && !payload.hd) throw new AppError("Use your password for this email. Google cannot confirm current ownership of this mailbox.", 409);
+      }
+      user = await User.findOneAndUpdate(
+        { _id: existing._id, $or: [{ googleId: { $exists: false } }, { googleId: payload.sub }] },
+        { $set: { googleId: payload.sub } }, { new: true },
+      );
+      if (!user) throw new AppError("This account is linked to a different Google account.", 409);
+    } else {
+      user = await User.create({ email, googleId: payload.sub, name: payload.name || "", provider: "google", emailVerified: true });
+    }
   }
 
   const tokens = await issueTokenPair(user._id, meta);

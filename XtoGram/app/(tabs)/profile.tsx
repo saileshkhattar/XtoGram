@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { TweetType } from '../../components/tweet/scene/types';
-import { savedKind } from '../../components/tweet/templates/userTemplates';
+import { templateChoices } from '../../components/tweet/templates/userTemplates';
+import { TemplateThumb } from '../../components/tweet/templatePicker/TemplateThumb';
+import { Feather } from '@expo/vector-icons';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { env } from '../../config/env';
 import { router } from 'expo-router';
@@ -15,17 +17,18 @@ import { useCard } from '../../context/CardContext';
 import { DefaultTemplatePicker } from '../../components/tweet/templatePicker/DefaultTemplatePicker';
 
 export default function Profile() {
-  const { user, isGuest, logout, continueAsGuest } = useAuth();
+  const { user, isGuest, logout } = useAuth();
   const { showToast } = useToast();
   const { templates, loading, remove } = useUserTemplates();
   const [kind, setKind] = useState<TweetType>('original');
-  const visible = templates.filter(t => savedKind(t.snapshot) === kind);
+  const [defaultKind, setDefaultKind] = useState<TweetType>('original');
+  const [defaultsOpen, setDefaultsOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const visible = templateChoices(templates, [], kind);
   const { tweet, shape, applyTemplateSnapshot } = useCard();
   const signOut = async () => {
     await logout();
-    router.replace('/(tabs)/home');
-    try { await continueAsGuest(); }
-    catch { showToast('Signed out. Guest access is temporarily unavailable.', 'error'); }
+    router.replace('/landing');
   };
 
   const openTemplate = (id: string) => {
@@ -36,15 +39,38 @@ export default function Profile() {
     router.push(kind === 'original' ? '/edit-advanced' : '/(tabs)/home');
   };
 
-  if (!user || isGuest) return <View style={styles.root}><TopNavBar title="Profile" showBack={false} /><ScrollView contentContainerStyle={styles.content}><DefaultTemplatePicker saved={templates} kind={kind} setKind={setKind} /><Text style={styles.emptyTitle}>Save your design library</Text><Text style={styles.emptyText}>Sign in to save templates and manage your account.</Text><Button label="Sign in" onPress={() => router.push('/login')} /></ScrollView></View>;
+  const defaults = <View style={styles.section}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: defaultsOpen }} onPress={() => setDefaultsOpen(!defaultsOpen)} style={styles.templateRow}>
+      <Text style={[styles.heading, styles.templateOpen]}>Default templates</Text>
+      <Feather name={defaultsOpen ? 'chevron-up' : 'chevron-down'} size={20} color={Colors.TEXT_MED} />
+    </Pressable>
+    {defaultsOpen && <DefaultTemplatePicker saved={templates} kind={defaultKind} setKind={setDefaultKind} />}
+  </View>;
+  if (!user || isGuest) return <View style={styles.root}><TopNavBar title="Profile" showBack={false} /><ScrollView contentContainerStyle={styles.content}>{defaults}<Text style={styles.emptyTitle}>Save your design library</Text><Text style={styles.emptyText}>Sign in to save templates and manage your account.</Text><Button label="Sign in" onPress={() => router.push('/login')} /></ScrollView></View>;
 
   return <View style={styles.root}>
     <TopNavBar title="Profile" showBack={false} />
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.account}><Text style={styles.name}>{user.name || 'ThreadTile user'}</Text><Text style={styles.email}>{user.email}</Text></View>
-      <DefaultTemplatePicker saved={templates} kind={kind} setKind={setKind} />
-      <View style={styles.section}><Text style={styles.heading}>Your templates</Text><Text style={styles.hint}>Tap a design to apply it and edit it on your current card.</Text>
-        {loading ? <Text style={styles.hint}>Loading templates…</Text> : visible.length ? visible.map((template) => <View key={template._id} style={styles.templateRow}><Pressable style={styles.templateOpen} onPress={() => openTemplate(template._id)}><Text style={styles.templateName}>{template.name}</Text><Text style={styles.templateHint}>Apply to current card</Text></Pressable><Pressable hitSlop={8} onPress={() => remove(template._id).then(deleted => { if (deleted) showToast('Template deleted.'); }).catch(() => showToast('Could not delete template.', 'error'))}><Text style={styles.delete}>Delete</Text></Pressable></View>) : <Text style={styles.hint}>No saved templates yet. Customize a card on Home, then save it.</Text>}
+      {defaults}
+      <View style={styles.section}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: libraryOpen }} onPress={() => setLibraryOpen(!libraryOpen)} style={styles.templateRow}>
+          <Text style={[styles.heading, styles.templateOpen]}>Your templates ({templates.length})</Text>
+          <Feather name={libraryOpen ? 'chevron-up' : 'chevron-down'} size={20} color={Colors.TEXT_MED} />
+        </Pressable>
+        {libraryOpen && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs }}>
+          {(['original', 'quote', 'thread', 'reply'] as const).map(type => <Pressable key={type} accessibilityRole="tab" accessibilityState={{ selected: kind === type }} onPress={() => setKind(type)}
+            style={{ padding: Spacing.sm, borderRadius: Radius.sm, backgroundColor: kind === type ? Colors.PRIMARY_DIM : Colors.SURFACE }}>
+            <Text style={{ color: kind === type ? Colors.PRIMARY : Colors.TEXT_MED }}>{{ original: 'Post', quote: 'Quote', thread: 'Thread', reply: 'Replies' }[type]}</Text>
+          </Pressable>)}
+        </View>}
+        {libraryOpen && (loading ? <Text style={styles.hint}>Loading templates…</Text> : visible.length ? <>
+          <Text style={styles.hint}>Tap a design to apply it to your current card.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md }}>
+            {visible.map(({ key, template, saved }) => saved && <TemplateThumb key={key} template={template} snapshot={saved.snapshot} selected={false}
+              onPress={() => openTemplate(saved._id)} onDelete={() => remove(saved._id).then(deleted => { if (deleted) showToast('Template deleted.'); }).catch(() => showToast('Could not delete template.', 'error'))} />)}
+          </View>
+        </> : <Text style={styles.hint}>No saved templates for this post type yet.</Text>)}
       </View>
       <View style={styles.section}><Text style={styles.heading}>Password</Text>{user.provider === 'password' ? <Button label="Change password" variant="secondary" onPress={() => router.push('/change-password')} /> : <Text style={styles.hint}>This account uses Google sign-in, so its password is managed by Google.</Text>}</View>
       <Button label="Log out" variant="ghost" onPress={signOut} />

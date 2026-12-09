@@ -9,8 +9,8 @@ export const MEDIA_MAX_HEIGHT = 700;      // keeps a tall photo from filling a w
 export const PAGE_WIDTH = 1080;
 export const PAGE_HEIGHT = 1350;          // 4:5
 export const FIT_AUTO = 0.8;              // at or above: one card automatically
-export const FIT_FLOOR = 0.6;             // below: "fit on one page" is not offered
-const FIT_STEPS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6];
+export const FIT_FLOOR = 0.7;
+const FIT_STEPS = [1, 0.95, 0.9, 0.85, FIT_AUTO, 0.75, FIT_FLOOR];
 
 export type Page = { items: StackItem[]; scale: number; contentHeight: number, railTop?: boolean; railBottom?: boolean; };  // contentHeight in layout units
 export type PlanMode = "one" | "option" | "series";

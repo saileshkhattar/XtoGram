@@ -2,6 +2,8 @@ import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Colors, Spacing, Radius, FontSize } from '../../constants/theme';
 
+import { useCard } from '../../context/CardContext';
+
 export type FramePreset = 'post_portrait' | 'post_square' | 'story' | 'custom';
 
 
@@ -42,6 +44,7 @@ export function CardOptions({
   // instagramPreset,
   // onInstagramPresetChange,
 }: Props) {
+  const { transparentCard, setTransparentCard } = useCard();
   return (
     <View style={[styles.wrap, !enabled && { justifyContent: 'flex-end' }]}>
       <Pressable style={styles.checkboxRow} onPress={() => onToggle(!enabled)} hitSlop={8}>
@@ -50,6 +53,20 @@ export function CardOptions({
         </View> : <Feather name="plus-square" size={16} color={Colors.TEXT_HIGH} />}
         <Text style={styles.checkboxLabel}>{enabled ? 'Frame' : 'Add frame'}</Text>
       </Pressable>
+
+      {enabled && <Pressable
+        style={styles.checkboxRow}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: transparentCard }}
+        accessibilityHint="Show the frame behind the card content."
+        onPress={() => setTransparentCard(!transparentCard)}
+        hitSlop={6}
+      >
+        <View style={[styles.checkbox, transparentCard && styles.checkboxChecked]}>
+          {transparentCard && <Feather name="check" size={14} color={Colors.BG_BASE} />}
+        </View>
+        <Text style={styles.checkboxLabel}>Transparent card</Text>
+      </Pressable>}
 
       {enabled && (
         <View style={styles.presetsRow}>

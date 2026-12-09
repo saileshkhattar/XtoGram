@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, View, Text, Switch, StyleSheet } from 'react-native';
+import { Pressable, View, Text, StyleSheet } from 'react-native';
 import { Colors, Spacing, FontSize } from '../../../constants/theme';
 import { ColorSwatchRow } from '../quickAdjust/ColorsWatchRow';
 import { ValueSlider } from '../quickAdjust/ValueSlider';
@@ -59,16 +59,9 @@ export function AdjustTab({
   onBackgroundImageBlurChange,
   multi, 
 }: Props) {
-  const { cardColorOverride, setCardColorOverride, textColorOverride, setTextColorOverride, template, frameEnabled, transparentCard, setTransparentCard } = useCard();
+  const { cardColorOverride, setCardColorOverride, textColorOverride, setTextColorOverride, template, setTransparentCard } = useCard();
   return (
     <View style={styles.wrap}>
-        {!multi && <View style={styles.switchRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.heading}>Transparent card</Text>
-            <Text style={styles.hint}>{!frameEnabled ? 'Apply a frame to enable transparency.' : template.photoBackdrop ? 'Remove the card color. Your quote photo stays visible.' : 'Show the frame behind the card content.'}</Text>
-          </View>
-          <Switch accessibilityLabel="Transparent card" disabled={!frameEnabled} value={transparentCard} onValueChange={setTransparentCard} />
-        </View>}
       {!multi && <View style={styles.group}>
         <Text style={styles.heading}>Frame</Text>
         <ColorRow label="Frame color" color={backgroundColor} onChange={onBackgroundColorChange} />
@@ -104,7 +97,6 @@ const styles = StyleSheet.create({
   heading: { color: Colors.TEXT_HIGH, fontSize: FontSize.body, fontWeight: '700' },
   colorRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   swatch: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: Colors.BORDER },
-  switchRow: { padding: Spacing.md, borderRadius: 12, borderWidth: 1, borderColor: Colors.BORDER, backgroundColor: Colors.SURFACE, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   hint: { color: Colors.TEXT_MED, fontSize: FontSize.caption },
   wrap: { gap: Spacing.lg },
   group: { gap: Spacing.sm },

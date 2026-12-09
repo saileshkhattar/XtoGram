@@ -22,11 +22,11 @@ type Props = {
 export function TemplatesTab({ selectedTemplateId, onSelect, library }: Props) {
   // const { recentIds, recordTemplateUsed } = useRecentTemplates();
 
-  const { shape, template } = useCard();
+  const { shape, template, hasTemplateChanges } = useCard();
   const { isGuest } = useAuth();
   const { showToast } = useToast();
   const { templates: userTemplates, remove } = library;
-  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
+  const [saveMode, setSaveMode] = useState<'save' | 'default' | null>(null);
   // const templates = useMemo(() => getTemplatesForShape(shape), [shape]);
 
   /* Recent recommendations are paused.
@@ -39,6 +39,11 @@ export function TemplatesTab({ selectedTemplateId, onSelect, library }: Props) {
 
   const [savingDefault, setSavingDefault] = useState(false);
   async function makeDefault() {
+    if (hasTemplateChanges) {
+      if (isGuest) showToast('Sign in to save a customized template as your default.');
+      else setSaveMode('default');
+      return;
+    }
     setSavingDefault(true);
     try {
       await setDefaultTemplate(template.id, shape);
@@ -64,10 +69,10 @@ export function TemplatesTab({ selectedTemplateId, onSelect, library }: Props) {
       /> */}
       <LayoutPicker kind={shape} selected={template} onSelect={handleSelect} />
       <Pressable accessibilityRole="button" disabled={savingDefault} onPress={makeDefault} style={styles.defaultButton}>
-        <Text style={styles.save}>{savingDefault ? 'Saving...' : `Use this layout and color for new ${postTypePlural[shape]}`}</Text>
+        <Text style={styles.save}>{savingDefault ? 'Saving...' : `Set as default for ${postTypePlural[shape]}`}</Text>
       </Pressable>
       <View style={styles.userSection}>
-        <View style={styles.userHeader}><Text style={styles.title}>Your templates</Text><Pressable onPress={() => { if (isGuest) showToast('Sign up to save templates.'); else setSaveTemplateOpen(true); }}><Text style={styles.save}>Save as template</Text></Pressable></View>
+        <View style={styles.userHeader}><Text style={styles.title}>Your templates</Text><Pressable onPress={() => { if (isGuest) showToast('Sign up to save templates.'); else setSaveMode('save'); }}><Text style={styles.save}>Save as template</Text></Pressable></View>
         <TemplateSection title="" templates={[]} saved={userTemplates} selectedId={selectedTemplateId} onSelect={handleSelect} onDelete={id => remove(id).catch(() => showToast('Could not delete template.', 'error'))} emptyLabel="Save a style to reuse it with new posts" />
       </View>
       <TemplateSection
@@ -77,7 +82,7 @@ export function TemplatesTab({ selectedTemplateId, onSelect, library }: Props) {
         onSelect={handleSelect}
         emptyLabel="Coming soon — templates shared by other users"
       />
-      <SaveTemplateModal visible={saveTemplateOpen} library={library} defaultName={`${template.name} style`} onClose={() => setSaveTemplateOpen(false)} />
+      <SaveTemplateModal visible={saveMode !== null} requireDefault={saveMode === 'default'} library={library} defaultName={`${template.name} style`} onClose={() => setSaveMode(null)} />
     </View>
   );
 }
