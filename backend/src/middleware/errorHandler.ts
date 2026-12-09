@@ -6,6 +6,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(err.statusCode).json({ error: err.message, code: err.code });
     return;
   }
-  console.error(err);
+  console.error("Unhandled API request error");
   res.status(500).json({ error: "Something went wrong" });
 };

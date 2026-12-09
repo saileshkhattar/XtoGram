@@ -1,4 +1,4 @@
-package xtogram.plugin;
+package threadtile.plugin;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -20,7 +20,7 @@ public final class ReceivePostActivity extends Activity {
         if (Intent.ACTION_SEND.equals(incoming.getAction()) && "text/plain".equals(incoming.getType())) {
             CharSequence text = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT);
             Matcher match = POST.matcher(text == null ? "" : text);
-            Uri.Builder route = Uri.parse("xtogram:///quick-share").buildUpon()
+            Uri.Builder route = Uri.parse("threadtile:///quick-share").buildUpon()
                 .appendQueryParameter("request", UUID.randomUUID().toString());
             if (match.find()) route.appendQueryParameter("id", match.group(1));
             Intent open = new Intent(Intent.ACTION_VIEW, route.build(), this, MainActivity.class);

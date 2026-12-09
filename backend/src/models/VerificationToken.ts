@@ -10,7 +10,7 @@ const verificationTokenSchema = new mongoose.Schema(
     },
     purpose: {
       type: String,
-      enum: ["email_verify", "password_reset"],
+      enum: ["email_verify", "password_reset", "account_delete"],
       required: true,
     },
     otpHash: { type: String, default: null },

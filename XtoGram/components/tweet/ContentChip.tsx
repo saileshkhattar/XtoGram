@@ -7,7 +7,7 @@ import { useOneTimeHint } from '../../hooks/useOneTimeHint';
 
 export function ContentChip({ onPress }: { onPress: () => void }) {
   const { conversation, selection, visibleNodes } = useCard();
-  const hint = useOneTimeHint('xtogram.contentHintSeen');
+  const hint = useOneTimeHint('threadtile.contentHintSeen');
 
   const multi = !!conversation && conversation.nodes.length > 1;
   const hasQuote = !!conversation?.nodes.some((n) => n.quotedTweet);

@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 // here rather than adding a new storage package, since this is just a small
 // array of ids. Worth switching to something like AsyncStorage/MMKV later
 // if recent-item tracking grows beyond this.
-const STORAGE_KEY = 'xtogram.recentTemplateIds';
+const STORAGE_KEY = 'threadtile.recentTemplateIds';
 const MAX_RECENT = 7;
 
 export function useRecentTemplates() {

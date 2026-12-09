@@ -58,7 +58,7 @@ type VerifyEmailLinkInput = {
   token: string;
 };
 
-type ResetPasswordInput = VerifyEmailLinkInput & {
+type ResetPasswordInput = VerifyEmailOtpInput & {
   newPassword: string;
 };
 
@@ -115,12 +115,10 @@ export async function signupUser(
     10,
   );
 
-  console.log("otp", otp);
   try {
     await sendVerificationEmail({ to: email, otp, linkToken: linkTokenRaw });
-  } catch (err) {
-    if (process.env.NODE_ENV === "production") throw err;
-    console.warn("Email failed (ignored in dev):", err);
+  } catch {
+    throw new AppError("Account created, but the verification email could not be sent. Log in and choose Resend.", 503);
   }
 
   const tokens = await issueTokenPair(user._id, meta);
@@ -149,13 +147,14 @@ export async function loginWithGoogle(
   const ticket = await googleClient.verifyIdToken({
     idToken,
     audience: env.googleClientId,
-  });
+  }).catch(() => { throw new AppError("Google sign-in could not be verified. Check the configured Web client ID.", 401); });
   const payload = ticket.getPayload();
-  if (!payload?.email) {
+  if (!payload?.email || !payload.email_verified) {
     throw new AppError("Invalid Google token", 401);
   }
 
   let user = await User.findOne({ email: payload.email });
+  if (user?.provider === "password") throw new AppError("This email uses password sign-in. Log in with your password or reset it.", 409);
   if (!user) {
     user = await User.create({
       email: payload.email,
@@ -230,13 +229,7 @@ export async function resendVerification({ email }: EmailInput): Promise<void> {
     "email_verify",
     10,
   );
-  console.log("otp", otp);
-  try {
-    await sendVerificationEmail({ to: email, otp, linkToken: linkTokenRaw });
-  } catch (err) {
-    if (process.env.NODE_ENV === "production") throw err;
-    console.warn("Email failed (ignored in dev):", err);
-  }
+  await sendVerificationEmail({ to: email, otp, linkToken: linkTokenRaw });
 }
 
 export async function requestPasswordReset({ email }: EmailInput): Promise<void> {
@@ -245,36 +238,32 @@ export async function requestPasswordReset({ email }: EmailInput): Promise<void>
   // email enumeration attacks.
   if (!user || user.provider !== "password") return;
 
-  const { linkTokenRaw } = await createVerificationToken(
-    user._id,
-    "password_reset",
-    15,
-  );
-  await sendPasswordResetEmail({ to: email, linkToken: linkTokenRaw });
+  const code = generateOtp();
+  const hash = await hashPassword(code);
+  const issued = await User.updateOne({ _id: user._id, passwordHash: user.passwordHash }, {
+    $set: { passwordResetCode: hash, passwordResetAttempts: 0,
+      passwordResetExpires: new Date(Date.now() + 10 * 60_000) },
+  });
+  if (issued.matchedCount) await sendPasswordResetEmail(user.email, code);
 }
 
-export async function resetPassword({
-  token,
-  newPassword,
-}: ResetPasswordInput): Promise<void> {
-  const tokenHash = sha256(token);
-  const record = await VerificationToken.findOne({
-    linkTokenHash: tokenHash,
-    purpose: "password_reset",
-    used: false,
+export async function resetPassword({ email, otp, newPassword }: ResetPasswordInput): Promise<void> {
+  const invalid = () => new AppError("Invalid or expired reset code. Request a new code and try again.", 400);
+  const user = await User.findOneAndUpdate({
+    email, provider: "password", passwordResetExpires: { $gt: new Date() },
+    passwordResetAttempts: { $lt: 5 },
+  }, { $inc: { passwordResetAttempts: 1 } }).select("+passwordResetCode");
+  if (!user?.passwordResetCode || !await comparePassword(otp, user.passwordResetCode)) throw invalid();
+
+  const passwordHash = await hashPassword(newPassword);
+  const changed = await User.updateOne({
+    _id: user._id, passwordHash: user.passwordHash, passwordResetCode: user.passwordResetCode,
+    passwordResetExpires: { $gt: new Date() },
+  }, {
+    $set: { passwordHash },
+    $unset: { passwordResetCode: 1, passwordResetExpires: 1, passwordResetAttempts: 1,
+      passwordChangeCode: 1, passwordChangeExpires: 1, passwordChangeAttempts: 1 },
   });
-  if (!record || record.expiresAt < new Date()) {
-    throw new AppError("Reset link expired or invalid", 400);
-  }
-
-  const user = await User.findById(record.userId);
-  if (!user) throw new AppError("Invalid request", 400);
-
-  user.passwordHash = await hashPassword(newPassword);
-  await user.save();
-  record.used = true;
-  await record.save();
-
-  // Compromise-safe: kill every existing session on password reset.
+  if (!changed.modifiedCount) throw invalid();
   await revokeAllUserTokens(user._id);
 }

@@ -1,4 +1,4 @@
-# XtoGram — recalibrated UI and Advanced Editor backlog
+# ThreadTile — recalibrated UI and Advanced Editor backlog
 
 Last reviewed: 2026-11-27
 
@@ -170,3 +170,24 @@ Likely files: `context/CardContext.tsx`, `ContentTab.tsx`, `home.tsx`.
 4. Content-change planning overlay.
 5. Advanced Edit visual polish.
 6. Adjustment-model foundation, then editor features in the agreed iteration order.
+
+
+Fix before going live
+
+These are cheap and a couple of them bite immediately.
+
+Trust proxy. There's no app.set('trust proxy', ...). Behind any platform proxy, req.ip becomes the proxy's address. Then every user shares one rate-limit bucket (30 tweet fetches per 15 minutes in total), and Guest.firstIp records the proxy IP. express-rate-limit 8 also logs validation errors about forwarded headers. Set it to the correct hop count for your host. Also consider keying the tweet limiter by user id, since it already sits behind requireAuth.
+No health endpoint. Platforms need one for restarts and zero-downtime deploys.
+No account deletion route. The account routes only cover get and password change. Google Play and Apple both require in-app account deletion for apps with sign-up, plus a privacy policy URL.
+Dev material in the bundle. app/dev-pager.tsx and dev/fixtures-parsed.json would ship in production. Gate them behind __DEV__ or exclude them. Also, backend/fixtures-out contains real people's raw tweets, which matters if the repo is public or ever becomes public.
+Frontend env is baked at build time. EXPO_PUBLIC_BACKEND_BASE_URL is read when the app is built, and config/env.ts throws if it's missing. eas.json has no per-profile env, so each of development, preview and production needs its own value, or a build will point at the wrong server.
+Logging. Everything is console.log. Add Sentry (backend and app) and an uptime check. Also log live-call count per request so you can watch API spend.
+Google login. Release builds use a different signing key than dev builds, and Play App Signing changes the SHA-1 again. Register the right fingerprints with the Google client, or login works in testing and fails in production.
+Test on release builds. Your ideas.txt lists blank or black thumbnails on cold start as unverified. Skia offscreen rendering often behaves differently in release builds than in dev client, so test that on release.
+OTA updates. app.json has no runtimeVersion or updates config. Set that up before the first store build, because EAS Update only works with it and it's painful to retrofit.
+API compatibility. The response shape just changed to ConversationResponse. Old installed builds will break on any future change, so add a minimum-app-version check or a /v1 prefix and keep changes additive.
+Email verification links. APP_SCHEME is a custom scheme, which Gmail often won't make clickable. The OTP path is your safety net, so keep it prominent.
+Guest abuse. Guests are limited per deviceId, which is easy to reset, and the IP is only recorded. Add a global daily spend ceiling or alert, and a per-user daily fetch cap, before you publicize the app.
+Reset-password links: the link is threadtile://..., and Gmail and many clients won't make custom schemes clickable. Password reset has no OTP fallback, so users could get locked out. The best fix is to switch reset to a 6-digit code, the way the password-change flow already works. It needs no deep link at all. For verification, keep the OTP and make the link optional.
+Logging: auth.service.ts and email.service.ts console.log the OTP and the link. Remove those before the VPS, since logs are a leak.
+Production flag: the "throw on email failure" behavior only applies when NODE_ENV=production, so set it on the server.

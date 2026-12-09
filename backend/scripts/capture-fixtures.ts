@@ -61,7 +61,7 @@ type ApiResult = { ok: true; data: any } | { ok: false; error: string };
 let lastCallAt = 0;
 
 async function apiGet(url: string): Promise<ApiResult> {
-  const attempt = async (): Promise<{ status: number; body: any; text: string }> => {
+  const attempt = async (): Promise<{ status: number; body: any }> => {
     // Space out every call, including the first one after a long gap.
     const wait = lastCallAt + CALL_DELAY_MS - Date.now();
     if (wait > 0) await sleep(wait);
@@ -75,7 +75,7 @@ async function apiGet(url: string): Promise<ApiResult> {
     } catch {
       /* non-JSON body, keep text */
     }
-    return { status: res.status, body, text };
+    return { status: res.status, body };
   };
 
   try {
@@ -88,11 +88,11 @@ async function apiGet(url: string): Promise<ApiResult> {
     }
 
     if (r.status < 200 || r.status >= 300) {
-      return { ok: false, error: `HTTP ${r.status}: ${r.text.slice(0, 300)}` };
+      return { ok: false, error: `HTTP ${r.status}` };
     }
     return { ok: true, data: r.body };
-  } catch (err: any) {
-    return { ok: false, error: `Network error: ${err?.message || String(err)}` };
+  } catch {
+    return { ok: false, error: "Network request failed" };
   }
 }
 
@@ -125,11 +125,8 @@ function summarize(label: string, raw: any): string {
   ).length;
   const parts = [
     `[${label}]`,
-    `id=${raw?.id}`,
     `textLen=${(raw?.text || "").length}`,
-    `isReply=${raw?.isReply}`,
-    `inReplyToId=${raw?.inReplyToId || "-"}`,
-    `conversationId=${raw?.conversationId ?? raw?.conversation_id ?? "(none)"}`,
+    `isReply=${Boolean(raw?.isReply)}`,
     `photos=${mediaCount}`,
     `quoted=${!!q}`,
     `quotedHasQuote=${nested}`,
@@ -157,7 +154,7 @@ async function runChain(tweetId: string, label: string) {
   for (let i = 0; i <= MAX_ANCESTORS && currentId; i++) {
     const { raw, error } = await fetchRaw(currentId);
     if (!raw) {
-      errors.push(`hop ${i} (${currentId}): ${error}`);
+      errors.push(`hop ${i}: ${error}`);
       break;
     }
     console.log("  " + summarize(`${label}#${i === 0 ? "focus" : "up" + i}`, raw));
@@ -180,7 +177,7 @@ async function runThreadContext(tweetId: string, label: string) {
 
   const replies: any[] = Array.isArray(r.data?.replies) ? r.data.replies : [];
   console.log(
-    `  [${label}] items=${replies.length} | has_next_page=${r.data?.has_next_page} | status=${r.data?.status}`,
+    `  [${label}] items=${replies.length} | has_next_page=${Boolean(r.data?.has_next_page)}`,
   );
   replies.forEach((t, i) => console.log("    " + summarize(`${label}[${i}]`, t)));
 
@@ -217,7 +214,7 @@ async function main() {
     let result: { raw: any; parsed: any; error?: string };
 
     if (!tweetId) {
-      result = { raw: null, parsed: null, error: `Could not extract tweet id from "${c.url}"` };
+      result = { raw: null, parsed: null, error: "Could not extract tweet id from input URL" };
     } else if (c.mode === "single") {
       result = await runSingle(tweetId, c.label);
     } else if (c.mode === "chain") {
@@ -246,8 +243,8 @@ async function main() {
   console.log(`\nDone. Wrote ${all.length} case file(s) + all.json to ${OUT_DIR}`);
 }
 
-main().catch((err) => {
-  console.error("Unexpected failure:", err);
+main().catch(() => {
+  console.error("Fixture collection failed.");
   process.exit(1);
 });
 

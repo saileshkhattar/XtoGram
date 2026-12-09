@@ -95,7 +95,7 @@ export async function forgotPassword(
     await authService.requestPasswordReset(req.body);
     res.json({
       success: true,
-      message: "If that email exists, a reset link has been sent",
+      message: "If that email exists, a reset code has been sent",
     });
   } catch (err) {
     next(err);

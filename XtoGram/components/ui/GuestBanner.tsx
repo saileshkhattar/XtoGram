@@ -38,10 +38,7 @@ const styles = StyleSheet.create({
   text: { color: Colors.TEXT_MED, fontSize: FontSize.bodySmall },
   textOut: { color: Colors.ERROR },
   headlineBright: {
-    color: Colors.TEXT_HIGH,
+    color: Colors.PRIMARY,
     fontWeight: '800',
-    textShadowColor: Colors.GLOW_VIOLET,
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 18,
   },
 });

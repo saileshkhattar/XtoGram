@@ -4,15 +4,15 @@ import { Feather, FontAwesome6 } from '@expo/vector-icons';
 import { Colors } from '../constants/theme';
 
 const ICONS = [
-  { Comp: Feather, name: 'heart', top: '8%', left: '10%', size: 20, color: Colors.GLOW_VIOLET, opacity: 0.22, rotate: '-12deg', driftRange: 10, duration: 6000 },
-  { Comp: FontAwesome6, name: 'instagram', top: '14%', right: '8%', size: 26, color: Colors.GLOW_MAGENTA, opacity: 0.20, rotate: '8deg', driftRange: 14, duration: 8000 },
-  { Comp: Feather, name: 'repeat', top: '26%', left: '8%', size: 22, color: Colors.GLOW_ORANGE, opacity: 0.20, rotate: '5deg', driftRange: 8, duration: 7000 },
+  { Comp: Feather, name: 'heart', top: '8%', left: '10%', size: 20, color: Colors.PRIMARY, opacity: 0.22, rotate: '-12deg', driftRange: 10, duration: 6000 },
+  { Comp: FontAwesome6, name: 'instagram', top: '14%', right: '8%', size: 26, color: Colors.SECONDARY, opacity: 0.20, rotate: '8deg', driftRange: 14, duration: 8000 },
+  { Comp: Feather, name: 'repeat', top: '26%', left: '8%', size: 22, color: Colors.STRONG_BLUE, opacity: 0.20, rotate: '5deg', driftRange: 8, duration: 7000 },
   { Comp: Feather, name: 'share', top: '36%', right: '12%', size: 18, color: Colors.TEXT_MED, opacity: 0.25, rotate: '-6deg', driftRange: 10, duration: 5500 },
-  { Comp: FontAwesome6, name: 'x-twitter', top: '54%', left: '10%', size: 18, color: Colors.GLOW_VIOLET, opacity: 0.20, rotate: '10deg', driftRange: 12, duration: 6500 },
-  { Comp: Feather, name: 'message-circle', top: '60%', right: '10%', size: 24, color: Colors.GLOW_MAGENTA, opacity: 0.18, rotate: '-10deg', driftRange: 14, duration: 7500 },
-  { Comp: Feather, name: 'bookmark', top: '74%', left: '8%', size: 20, color: Colors.GLOW_ORANGE, opacity: 0.22, rotate: '4deg', driftRange: 9, duration: 6800 },
+  { Comp: FontAwesome6, name: 'x-twitter', top: '54%', left: '10%', size: 18, color: Colors.PRIMARY, opacity: 0.20, rotate: '10deg', driftRange: 12, duration: 6500 },
+  { Comp: Feather, name: 'message-circle', top: '60%', right: '10%', size: 24, color: Colors.SECONDARY, opacity: 0.18, rotate: '-10deg', driftRange: 14, duration: 7500 },
+  { Comp: Feather, name: 'bookmark', top: '74%', left: '8%', size: 20, color: Colors.STRONG_BLUE, opacity: 0.22, rotate: '4deg', driftRange: 9, duration: 6800 },
   { Comp: Feather, name: 'heart', top: '80%', right: '14%', size: 15, color: Colors.TEXT_MED, opacity: 0.28, rotate: '15deg', driftRange: 8, duration: 5000 },
-  { Comp: Feather, name: 'send', top: '5%', right: '30%', size: 14, color: Colors.GLOW_VIOLET, opacity: 0.24, rotate: '-18deg', driftRange: 10, duration: 7200 },
+  { Comp: Feather, name: 'send', top: '5%', right: '30%', size: 14, color: Colors.PRIMARY, opacity: 0.24, rotate: '-18deg', driftRange: 10, duration: 7200 },
 ] as const;
 
 type Props = {

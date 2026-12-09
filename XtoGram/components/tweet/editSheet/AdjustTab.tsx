@@ -82,7 +82,10 @@ export function AdjustTab({
       </View>}
       <View style={styles.group}>
         <Text style={styles.heading}>{multi ? 'Page' : 'Card'}</Text>
-        <ColorRow label={multi ? 'Page color' : 'Card color'} color={cardColorOverride ?? template.palette.cardSurface} onChange={setCardColorOverride} onReset={cardColorOverride ? () => setCardColorOverride(undefined) : undefined} />
+        <ColorRow label={multi ? 'Page color' : 'Card color'} color={cardColorOverride ?? template.palette.cardSurface} onChange={color => {
+          setCardColorOverride(color);
+          if (!multi) setTransparentCard(false);
+        }} onReset={cardColorOverride ? () => setCardColorOverride(undefined) : undefined} />
         {!multi && <><Text style={styles.groupLabel}>Corner rounding</Text>
         <ValueSlider value={cardRadius} min={0} max={64} step={8} onChange={onCardRadiusChange} /></>}
         <Text style={styles.groupLabel}>Card padding</Text>

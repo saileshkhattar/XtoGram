@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-labelledby="title">
+<title id="title">ThreadTile</title>
+<g id="rear-left">
+<rect x="25.6" y="34.6" width="42.8" height="26.8" rx="4.4" ry="4.4" fill="#6296D8" stroke="#152238" stroke-width="1.2"/>
+</g>
+<g id="rear-right">
+<rect x="39.6" y="34.6" width="42.8" height="26.8" rx="4.4" ry="4.4" fill="#84B8FF" stroke="#152238" stroke-width="1.2"/>
+</g>
+<g id="front-card">
+<rect x="30.6" y="43.6" width="46.8" height="29.8" rx="4.4" ry="4.4" fill="#DCEBFF" stroke="#152238" stroke-width="1.2"/>
+</g>
+<g id="post-details">
+<circle cx="38.5" cy="51" r="3.5" fill="#346294"/>
+<rect x="35" y="58.5" width="30" height="3" rx="1.5" ry="1.5" fill="#0F2147"/>
+<rect x="35" y="65" width="19" height="3" rx="1.5" ry="1.5" fill="#0F2147"/>
+</g>
+</svg>

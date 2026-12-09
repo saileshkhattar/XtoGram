@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import TopNavBar from '../../components/ui/TopNavbar';
 import HomeHero from '../../components/tweet/HomeHero';
-import CardResult, { type CardResultHandle } from '../../components/tweet/CardResult';
+import CardResult, { type FramePlacement, type CardResultHandle } from '../../components/tweet/CardResult';
 import { EditSheet, type EditSheetHandle, PEEK_HEIGHT } from '../../components/tweet/editSheet/EditSheet';
 import { Colors, Spacing } from '../../constants/theme';
 import { useCard } from '../../context/CardContext';
@@ -50,6 +50,7 @@ export default function Home() {
   const [readyCard, setReadyCard] = useState(-1);
   const [readySheet, setReadySheet] = useState(-1);
   const [workspaceHeight, setWorkspaceHeight] = useState(0);
+  const [placement, setPlacement] = useState<FramePlacement>();
   const [frameRatio, setFrameRatio] = useState(0.8);
   const [stage, setStage] = useState({ w: 0, h: 0 });
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -259,6 +260,7 @@ export default function Home() {
                   ref={cardResultRef}
                   tweet={tweet}
                   previewWidth={stage.w}
+                  onPlacementChange={setPlacement}
                   onFrameRatioChange={setFrameRatio}
                   availableHeight={stage.h - Spacing.xs * 2}
                   template={selectedTemplate}
@@ -306,6 +308,7 @@ export default function Home() {
           onSheetReady={handleSheetReady}
           ref={editSheetRef}
           workspaceHeight={workspaceHeight}
+          placement={placement}
           frameRatio={frameRatio}
           tweet={tweet}
           template={selectedTemplate}

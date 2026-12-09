@@ -10,7 +10,7 @@ const ToastContext = createContext<ToastContextType | null>(null);
 
 const DURATION_MS = 5000;
 const ACCENT: Record<ToastType, string> = {
-  info: Colors.GLOW_VIOLET,
+  info: Colors.PRIMARY,
   error: Colors.ERROR,
   success: Colors.SUCCESS,
 };

@@ -1,4 +1,4 @@
-XTOGRAM: IDEAS AND BACKLOG
+ThreadTile: IDEAS AND BACKLOG
 Tags: [bug] [debt] [feature] [research] [decision]
 
 === 1. IN THE CURRENT BUILD PLAN ===
@@ -8,8 +8,8 @@ Tags: [bug] [debt] [feature] [research] [decision]
 - Run the deferred live backend test (about 10 real calls) end to end.
 
 === 2. FEATURES ===
-[feature] Share-to-XtoGram intake
-  Share from the X app, choose XtoGram, the link is read, the card is generated with the
+[feature] Share-to-ThreadTile intake
+  Share from the X app, choose ThreadTile, the link is read, the card is generated with the
   default template.
   - Needs a share-intent library and a dev build; it does not work in Expo Go.
   - A shared item contains text with an x.com or t.co URL; extract the URL, then reuse

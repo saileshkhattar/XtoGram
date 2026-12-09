@@ -1,10 +1,10 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 
-const ACCESS_KEY = 'xtogram_access_token';
-const REFRESH_KEY = 'xtogram_refresh_token';
-const DEVICE_KEY = 'xtogram_device_id';
-const GUEST_FLAG_KEY = 'xtogram_guest_mode';
+const ACCESS_KEY = 'threadtile_access_token';
+const REFRESH_KEY = 'threadtile_refresh_token';
+const DEVICE_KEY = 'threadtile_device_id';
+const GUEST_FLAG_KEY = 'threadtile_guest_mode';
 
 export async function saveTokens(accessToken: string, refreshToken: string) {
   await SecureStore.setItemAsync(ACCESS_KEY, accessToken);

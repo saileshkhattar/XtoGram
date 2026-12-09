@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { TweetType } from '../../components/tweet/scene/types';
 import { savedKind } from '../../components/tweet/templates/userTemplates';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { env } from '../../config/env';
 import { router } from 'expo-router';
 import TopNavBar from '../../components/ui/TopNavbar';
 import Button from '../../components/ui/Button';
@@ -40,13 +41,16 @@ export default function Profile() {
   return <View style={styles.root}>
     <TopNavBar title="Profile" showBack={false} />
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.account}><Text style={styles.name}>{user.name || 'XtoGram user'}</Text><Text style={styles.email}>{user.email}</Text></View>
+      <View style={styles.account}><Text style={styles.name}>{user.name || 'ThreadTile user'}</Text><Text style={styles.email}>{user.email}</Text></View>
       <DefaultTemplatePicker saved={templates} kind={kind} setKind={setKind} />
       <View style={styles.section}><Text style={styles.heading}>Your templates</Text><Text style={styles.hint}>Tap a design to apply it and edit it on your current card.</Text>
         {loading ? <Text style={styles.hint}>Loading templates…</Text> : visible.length ? visible.map((template) => <View key={template._id} style={styles.templateRow}><Pressable style={styles.templateOpen} onPress={() => openTemplate(template._id)}><Text style={styles.templateName}>{template.name}</Text><Text style={styles.templateHint}>Apply to current card</Text></Pressable><Pressable hitSlop={8} onPress={() => remove(template._id).then(deleted => { if (deleted) showToast('Template deleted.'); }).catch(() => showToast('Could not delete template.', 'error'))}><Text style={styles.delete}>Delete</Text></Pressable></View>) : <Text style={styles.hint}>No saved templates yet. Customize a card on Home, then save it.</Text>}
       </View>
       <View style={styles.section}><Text style={styles.heading}>Password</Text>{user.provider === 'password' ? <Button label="Change password" variant="secondary" onPress={() => router.push('/change-password')} /> : <Text style={styles.hint}>This account uses Google sign-in, so its password is managed by Google.</Text>}</View>
       <Button label="Log out" variant="ghost" onPress={signOut} />
+      <Button label="Delete account" variant="ghost" onPress={() =>
+        Linking.openURL(`${env.apiUrl}/delete-account`).catch(() => showToast('Could not open the account deletion page.', 'error'))
+      } />
     </ScrollView>
   </View>;
 }

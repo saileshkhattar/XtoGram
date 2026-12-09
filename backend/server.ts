@@ -10,7 +10,7 @@ async function start(): Promise<void> {
   });
 }
 
-start().catch((err: unknown) => {
-  console.error("Failed to start server", err);
+start().catch((e) => {
+  console.error("Failed to start server", e);
   process.exit(1);
 });

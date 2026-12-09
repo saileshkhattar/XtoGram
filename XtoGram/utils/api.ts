@@ -37,10 +37,10 @@ export async function apiFetch(path: string, options: RequestInit = {}, retry = 
   });
 
 
-  if (res.status === 401 && retry && path !== '/auth/refresh') {
+  if (res.status === 401 && retry && path.startsWith('/api/')) {
     if (!refreshPromise) refreshPromise = refreshAccessToken();
-    const newToken = await refreshPromise;
-    refreshPromise = null;
+    let newToken;
+    try { newToken = await refreshPromise; } finally { refreshPromise = null; }
 
     if (newToken) {
       return apiFetch(path, options, false);

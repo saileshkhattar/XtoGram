@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Text, View, useWindowDimensions } from 'react-native';
+import Button from '../components/ui/Button';
+import { Colors, Spacing } from '../constants/theme';
+import { Text, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -107,7 +109,7 @@ function SharedPost({ id }: { id?: string }) {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, padding: 16 }}>
+    <SafeAreaView style={{ flex: 1, padding: Spacing.md, gap: Spacing.sm, backgroundColor: Colors.BG_BASE }}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
         onLayout={event => setStageHeight(event.nativeEvent.layout.height)}>
         {prepared && sharedTweet && stageHeight > 0 ? (
@@ -119,14 +121,14 @@ function SharedPost({ id }: { id?: string }) {
             onReady={() => setReady(true)} onOpenAdjust={() => router.replace('/(tabs)/home')} />
         ) : valid && !error ? <PreparingCard label="Preparing your post..." /> : null}
       </View>
-      {!valid && <Text>Share an X post link to create a card.</Text>}
-      {!!error && <Text accessibilityRole="alert">{error}</Text>}
-      {!!error && valid && <Button title="Retry" onPress={() => {
+      {!valid && <Text style={{ color: Colors.TEXT_HIGH }}>Share an X post link to create a card.</Text>}
+      {!!error && <Text style={{ color: Colors.ERROR }} accessibilityRole="alert">{error}</Text>}
+      {!!error && valid && <Button label="Retry" onPress={() => {
         setError('');
         if (prepared) void share();
         else setAttempt(value => value + 1);
       }} />}
-      <Button title={prepared ? 'Edit card' : 'Open XtoGram'} onPress={() => router.replace(
+      <Button label={prepared ? 'Edit card' : 'Open ThreadTile'} onPress={() => router.replace(
         auth.user || auth.isGuest ? '/(tabs)/home' : '/landing'
       )} />
     </SafeAreaView>

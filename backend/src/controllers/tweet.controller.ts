@@ -12,7 +12,7 @@ export async function fetchTweet(
   try {
     const tier = await resolveTier({ isGuest: req.isGuest, userId: req.userId });
     const [result, templateDefaults] = await Promise.all([
-      tweetService.processConversation(req.body.url, tier, req.isGuest ? req.userId : undefined),
+      tweetService.processConversation(req.body.url, tier, req.userId!),
       readDefaults(req.userId!, !!req.isGuest),
     ]);
     const nodes = result.nodes.slice(result.defaultRange.start, result.defaultRange.end + 1);

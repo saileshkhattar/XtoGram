@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import fixtures from "../dev/fixtures-parsed.json";
+import { Redirect } from "expo-router";
 import { PagePager } from "../components/tweet/scene/PagePager";
 import { planPages } from "../components/tweet/scene/plan";
 import { useTweetFonts } from "../components/tweet/skia/fonts";
@@ -10,7 +10,7 @@ import type { Tweet } from "../types/tweet";
 import { useWindowDimensions } from "react-native";
 
 type Fixture = { label: string; nodes: Tweet[] };
-const FIXTURES = fixtures as unknown as Fixture[];
+const FIXTURES = __DEV__ ? require("../dev/fixtures-parsed.json") as Fixture[] : [];
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
@@ -21,6 +21,10 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 }
 
 export default function DevPager() {
+  return __DEV__ ? <FixturePager /> : <Redirect href="/" />;
+}
+
+function FixturePager() {
   const fontMgr = useTweetFonts();
   const [fixtureIdx, setFixtureIdx] = useState(1);
   const [count, setCount] = useState<number | null>(null);      // slice the fixture to test fit

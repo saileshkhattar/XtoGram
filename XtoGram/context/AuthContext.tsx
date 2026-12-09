@@ -8,8 +8,9 @@ type AuthContextType = {
   user: User;
   isLoading: boolean;
   signup: (email: string, password: string, name: string) => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<NonNullable<User>>;
   loginWithGoogle: (idToken: string) => Promise<void>;
+  reloadAccount: () => Promise<void>;
   logout: () => Promise<void>;
   isGuest: boolean;
   guestRemaining: number | null;
@@ -64,12 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     const data = await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     await handleAuthResponse(data);
+    return data.user;
   };
 
   const loginWithGoogle = async (idToken: string) => {
     const data = await apiFetch('/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) });
     await handleAuthResponse(data);
   };
+
+  const reloadAccount = async () => setUser(await apiFetch('/api/account'));
 
   const logout = async () => {
     const refreshToken = await getRefreshToken();
@@ -83,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isGuest, guestRemaining, setGuestRemaining, continueAsGuest, signup, login, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, isGuest, guestRemaining, setGuestRemaining, reloadAccount, continueAsGuest, signup, login, loginWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   );

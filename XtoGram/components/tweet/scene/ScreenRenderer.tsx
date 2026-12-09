@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo } from "react";
 import { withTextColor } from './adjustments';
-import { Blur, Canvas, Group, Image as SkiaImage, Rect, RoundedRect, useCanvasRef, useImage } from "@shopify/react-native-skia";
+import { Blur, Canvas, Group, Image as SkiaImage, Rect, rect, rrect, useCanvasRef, useImage } from "@shopify/react-native-skia";
 import { useTweetFonts } from "../skia/fonts";
 import { CARD_WIDTH, CARD_RADIUS } from "../skia/layout";
 import { elementRegistry } from "./registry";
@@ -69,41 +69,43 @@ export const SceneRenderer = memo(function SceneRenderer({
 
   return (
     <Canvas ref={canvasRef} style={{ width: cardWidth, height: layout.cardHeight }}>
-      {backgroundImage ? (
-        <Group>
-          {cardBackgroundImageBlur > 0 && <Blur blur={cardBackgroundImageBlur} />}
-          <SkiaImage image={backgroundImage} x={0} y={0} width={cardWidth} height={layout.cardHeight} fit="cover" />
-        </Group>
-      ) : !transparentCard ? (
-        <RoundedRect x={0} y={0} width={cardWidth} height={layout.cardHeight} r={template.photoBackdrop ? 0 : cardRadius ?? CARD_RADIUS} color={cardColorOverride ?? template.palette.cardSurface} />
-      ) : null}
-      {template.photoBackdrop && (backgroundImage || !transparentCard) && <Rect x={0} y={0} width={cardWidth} height={layout.cardHeight} color="rgba(0, 0, 0, 0.34)" />}
+      <Group clip={rrect(rect(0, 0, cardWidth, layout.cardHeight), cardRadius ?? CARD_RADIUS, cardRadius ?? CARD_RADIUS)}>
+        {backgroundImage ? (
+          <Group>
+            {cardBackgroundImageBlur > 0 && <Blur blur={cardBackgroundImageBlur} />}
+            <SkiaImage image={backgroundImage} x={0} y={0} width={cardWidth} height={layout.cardHeight} fit="cover" />
+          </Group>
+        ) : !transparentCard ? (
+          <Rect x={0} y={0} width={cardWidth} height={layout.cardHeight} color={cardColorOverride ?? template.palette.cardSurface} />
+        ) : null}
+        {template.photoBackdrop && (backgroundImage || !transparentCard) && <Rect x={0} y={0} width={cardWidth} height={layout.cardHeight} color="rgba(0, 0, 0, 0.34)" />}
 
-      {layout.positioned.map(({ element, x, y, width, height, data, fontScale, fontFamily, hiddenParts, textColor, contentAlign, contentOffset = 0 }) => {
-        const variant = elementRegistry[element.type][element.variant];
-        if (!variant) return null;
-        return (
-          <variant.Render
-            key={element.id}
-            data={data}
-            contentAlign={contentAlign}
-                  x={x + contentOffset}
-            y={y}
-            width={width}
-            height={height}
-            palette={withTextColor(template.palette, textColor)}
-            style={element.style}
-            fontMgr={fontMgr}
-            fontScale={fontScale}
-            fontFamily={fontFamily}
-            hiddenParts={hiddenParts}
-          />
-        );
-      })}
+        {layout.positioned.map(({ element, x, y, width, height, data, fontScale, fontFamily, hiddenParts, textColor, contentAlign, contentOffset = 0 }) => {
+          const variant = elementRegistry[element.type][element.variant];
+          if (!variant) return null;
+          return (
+            <variant.Render
+              key={element.id}
+              data={data}
+              contentAlign={contentAlign}
+                    x={x + contentOffset}
+              y={y}
+              width={width}
+              height={height}
+              palette={withTextColor(template.palette, textColor)}
+              style={element.style}
+              fontMgr={fontMgr}
+              fontScale={fontScale}
+              fontFamily={fontFamily}
+              hiddenParts={hiddenParts}
+            />
+          );
+        })}
 
-      {mark && (
-      <TweetText paragraph={mark.paragraph} x={cardWidth - PADDING - mark.width} y={layout.cardHeight - 16 - mark.height} width={200} />
-    )}
+        {mark && (
+        <TweetText paragraph={mark.paragraph} x={cardWidth - PADDING - mark.width} y={layout.cardHeight - 16 - mark.height} width={200} />
+      )}
+      </Group>
     </Canvas>
   );
 });

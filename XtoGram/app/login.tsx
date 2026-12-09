@@ -5,35 +5,26 @@ import { router } from 'expo-router';
 import AuthScreenShell from '../components/auth/authScreenShell';
 import TextField from '../components/ui/TextField';
 import Button from '../components/ui/Button';
-// npm cache clean --force
+import GoogleButton from '../components/ui/GoogleButton';
 import { useAuth } from '../context/AuthContext';
-// import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { useFadeUpSequence } from '../hooks/useFadeUp';
 import { Colors, Spacing, FontSize } from '../constants/theme';
 
 export default function Login() {
-  const { login, loginWithGoogle } = useAuth();
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [f1, f2, f3, f4, f5] = useFadeUpSequence(5);
 
-  // const { promptAsync } = useGoogleAuth(async (idToken) => {
-  //   try {
-  //     await loginWithGoogle(idToken);
-  //     router.replace('/(tabs)/home');
-  //   } catch (e: any) {
-  //     setError(e.message || 'Google sign-in failed');
-  //   }
-  // });
 
   const handleLogin = async () => {
     setError('');
     setLoading(true);
     try {
-      await login(email, password);
-      router.replace('/(tabs)/home');
+      const account = await login(email.trim(), password);
+      router.replace(account.emailVerified ? '/(tabs)/home' : { pathname: '/verify-email', params: { email: account.email } });
     } catch (e: any) {
       setError(e.message || 'Login failed');
     } finally {
@@ -63,11 +54,11 @@ export default function Login() {
       </Animated.View>
       <View style={{ height: Spacing.sm }} />
       <Animated.View style={f4}>
-        {/* <GoogleButton onPress={() => promptAsync()} /> */}
+        <GoogleButton />
       </Animated.View>
             <Animated.View style={[f5, styles.footerRow]}>
               <Text style={styles.footerText}>New? </Text>
-              <TouchableOpacity onPress={() => router.replace('/login')} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => router.replace('/signup')} activeOpacity={0.7}>
                 <Text style={styles.footerLink}>SignUp</Text>
               </TouchableOpacity>
               <Text style={styles.footerText}> instead</Text>

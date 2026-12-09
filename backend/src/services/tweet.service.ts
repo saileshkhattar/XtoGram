@@ -1,6 +1,7 @@
 import { env } from "../config/env.js";
 import { AppError } from "../utils/appError.js";
 import { TweetCache } from "../models/tweetCache.js";
+import { User } from "../models/User.js";
 import type {
   Tweet,
   TweetAuthor,
@@ -71,7 +72,6 @@ async function twitterGet(pathAndQuery: string, budget?: CallBudget ): Promise<a
 
     if (!response.ok) {
       console.error("TwitterAPI.io error status:", response.status);
-      console.error("TwitterAPI.io error body:", await response.text());
       if (response.status === 429) {
         throw new AppError("We're busy right now. Please try again in a few seconds.", 429);
       }
@@ -88,7 +88,7 @@ async function cacheRawTweet(raw: any): Promise<void> {
     { tweetId: raw.id },
     { $set: { rawData: raw, expiresAt: new Date(Date.now() + CACHE_TTL_MINUTES * 60 * 1000) } },
     { upsert: true },
-  ).catch((err) => console.error("Failed to cache tweet:", err));
+  ).catch(() => console.error("Failed to cache tweet"));
 }
 
 
@@ -321,7 +321,6 @@ export async function buildConversation(
 
 // export async function processTweet(url: string, guestId?: string): Promise<ParsedTweetResponse> {
 //   const tweetId = extractTweetId(url);
-//   console.log("tweetid", tweetId)
 //   if (!tweetId) throw new AppError("Invalid tweet URL", 400);
 
 //   const wasCached = await TweetCache.exists({ tweetId });
@@ -369,12 +368,14 @@ export async function buildConversation(
 export async function processConversation(
   url: string,
   tier: Tier,
-  guestId?: string,
+  userId: string,
 ): Promise<ConversationResponse> {
   const tweetId = extractTweetId(url);
   if (!tweetId) throw new AppError("Invalid tweet URL", 400);
 
   const limits = TIER_LIMITS[tier];
+  const guestId = tier === "guest" ? userId : undefined;
+  if (!guestId) await reserveDailyFetch(userId);
   const reservation = guestId ? await reserveGuestGeneration(guestId, tweetId) : null;
 
   try {
@@ -391,4 +392,17 @@ export async function processConversation(
     if (reservation?.charged && guestId) await refundGuestGeneration(guestId, tweetId);
     throw err;
   }
+}
+
+export async function reserveDailyFetch(userId: string): Promise<void> {
+  const day = new Date().toISOString().slice(0, 10);
+  const result = await User.updateOne({
+    _id: userId,
+    $or: [{ fetchDay: { $exists: false } }, { fetchDay: { $lt: day } },
+      { fetchDay: day, dailyFetchCount: { $lt: env.dailyFetchLimit } }],
+  }, [{ $set: {
+    fetchDay: day,
+    dailyFetchCount: { $cond: [{ $eq: ["$fetchDay", day] }, { $add: ["$dailyFetchCount", 1] }, 1] },
+  } }], { updatePipeline: true });
+  if (!result.matchedCount) throw new AppError("Daily fetch limit reached. Try again after midnight UTC.", 429);
 }

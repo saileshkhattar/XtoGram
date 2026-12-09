@@ -61,7 +61,7 @@ async function apiGet(url: string): Promise<ApiResult> {
     } catch {
       /* keep text */
     }
-    return { status: res.status, body, text };
+    return { status: res.status, body };
   };
 
   try {
@@ -72,11 +72,11 @@ async function apiGet(url: string): Promise<ApiResult> {
       r = await attempt();
     }
     if (r.status < 200 || r.status >= 300) {
-      return { ok: false, error: `HTTP ${r.status}: ${r.text.slice(0, 300)}` };
+      return { ok: false, error: `HTTP ${r.status}` };
     }
     return { ok: true, data: r.body };
-  } catch (err: any) {
-    return { ok: false, error: `Network error: ${err?.message || String(err)}` };
+  } catch {
+    return { ok: false, error: "Network request failed" };
   }
 }
 
@@ -147,15 +147,6 @@ function reconstructDown(allRows: Row[], focusId: string, focusHandle: string) {
   return { chain, unlinkedSameAuthorIds: unlinked };
 }
 
-function printRows(label: string, rows: Row[]) {
-  rows.forEach((r, i) =>
-    console.log(
-      `   [${i}] ${r.id} @${r.handle} reply=${r.isReply} to=${r.inReplyToId ?? "-"} ` +
-        `conv=${r.conversationId ?? "-"} len=${r.textLen} | ${r.textStart}`,
-    ),
-  );
-}
-
 // ---------------------------------------------------------------------------
 // 4. Experiments
 // ---------------------------------------------------------------------------
@@ -214,8 +205,7 @@ async function runThreadContext(tweetId: string, handle: string): Promise<Experi
       status: r.data?.status,
       rows,
     });
-    console.log(`  page ${p}: ${rows.length} items, has_next_page=${r.data?.has_next_page}`);
-    printRows(label, rows);
+    console.log(`  page ${p}: ${rows.length} items, has_next_page=${Boolean(r.data?.has_next_page)}`);
 
     if (!r.data?.has_next_page || !next) break;
     cursor = next;
@@ -238,7 +228,7 @@ async function runSearch(
   tweetId: string,
   handle: string,
 ): Promise<Experiment> {
-  console.log(`\n=== ${label}: ${query} ===`);
+  console.log(`\n=== ${label} ===`);
   const url = `${BASE_URL}${SEARCH_PATH}?query=${encodeURIComponent(query)}${SEARCH_EXTRA_PARAMS}`;
   const exp: Experiment = {
     label,
@@ -267,8 +257,7 @@ async function runSearch(
     status: r.data?.status,
     rows,
   });
-  console.log(`  ${rows.length} items, has_next_page=${r.data?.has_next_page}`);
-  printRows(label, rows);
+  console.log(`  ${rows.length} items, has_next_page=${Boolean(r.data?.has_next_page)}`);
 
   const distinct = new Map<string, Row>();
   rows.forEach((x) => distinct.set(x.id, x));
@@ -307,7 +296,7 @@ async function main() {
   const handle = m?.[1] ?? m?.[3];
   const tweetId = m?.[2] ?? m?.[4];
   if (!handle || !tweetId) {
-    console.error(`Could not read handle/id from START_URL: ${START_URL}`);
+    console.error("Could not read handle/id from START_URL");
     process.exit(1);
   }
 
@@ -341,7 +330,7 @@ async function main() {
   console.log(`\nWrote ${path.join(OUT_DIR, "thread-explore.json")}  <- send me this file`);
 }
 
-main().catch((err) => {
-  console.error("Unexpected failure:", err);
+main().catch(() => {
+  console.error("Fixture collection failed.");
   process.exit(1);
 });

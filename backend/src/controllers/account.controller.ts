@@ -58,7 +58,7 @@ export async function changePassword(req: Request, res: Response, next: NextFunc
     } else {
       const passwordHash = await hashPassword(req.body.newPassword);
       const result = await User.updateOne({ ...filter, passwordChangeExpires: { $gt: new Date() } }, {
-        $set: { passwordHash }, $unset: { passwordChangeCode: 1, passwordChangeExpires: 1, passwordChangeAttempts: 1 },
+        $set: { passwordHash }, $unset: { passwordResetCode: 1, passwordResetExpires: 1, passwordResetAttempts: 1, passwordChangeCode: 1, passwordChangeExpires: 1, passwordChangeAttempts: 1 },
       });
       if (result.modifiedCount) {
         await revokeAllUserTokens(user._id);

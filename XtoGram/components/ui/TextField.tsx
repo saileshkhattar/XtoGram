@@ -1,15 +1,15 @@
 import { useRef } from 'react';
-import { Animated, TextInput, StyleSheet } from 'react-native';
+import { Animated, TextInput, StyleSheet, type TextInputProps } from 'react-native';
 import { Colors, Radius, FontSize, Spacing } from '../../constants/theme';
 
-type Props = {
+type Props = Pick<TextInputProps, 'keyboardType' | 'maxLength' | 'autoComplete'> & {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
   secureTextEntry?: boolean;
 };
 
-export default function TextField({ value, onChangeText, placeholder, secureTextEntry }: Props) {
+export default function TextField({ value, onChangeText, placeholder, secureTextEntry, ...inputProps }: Props) {
   const focusAnim = useRef(new Animated.Value(0)).current;
 
   const borderColor = focusAnim.interpolate({
@@ -28,6 +28,7 @@ export default function TextField({ value, onChangeText, placeholder, secureText
   return (
     <Animated.View style={[styles.wrap, { borderColor }]}>
       <TextInput
+        {...inputProps}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}

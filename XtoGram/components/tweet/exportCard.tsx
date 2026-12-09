@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { useCanvasRef, ImageFormat, type SkImage } from "@shopify/react-native-skia";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library";
@@ -8,7 +9,7 @@ type CanvasRef = ReturnType<typeof useCanvasRef>;
 export async function imageToFile(image: SkImage): Promise<string> {
   const base64 = image.encodeToBase64(ImageFormat.PNG, 100);
 
-  const path = `${FileSystem.cacheDirectory}xtogram-${Date.now()}.png`;
+  const path = `${FileSystem.cacheDirectory}ThreadTile-${Date.now()}.png`;
   await FileSystem.writeAsStringAsync(path, base64, {
     encoding: FileSystem.EncodingType.Base64,
   });
@@ -25,9 +26,9 @@ function snapshotFromCanvas(canvasRef: CanvasRef): SkImage {
 }
 
 export async function saveImageToLibrary(image: SkImage): Promise<void> {
-  const { status } = await MediaLibrary.requestPermissionsAsync();
-  if (status !== "granted") {
-    throw new Error("Permission to save photos was denied");
+  if (Platform.OS !== "android" || Platform.Version < 33) {
+    const { granted } = await MediaLibrary.requestPermissionsAsync(true);
+    if (!granted) throw new Error("Permission to save photos was denied");
   }
   const path = await imageToFile(image);
   await MediaLibrary.saveToLibraryAsync(path);
@@ -37,7 +38,7 @@ export async function shareImage(image: SkImage): Promise<void> {
   const path = await imageToFile(image);
   const available = await Sharing.isAvailableAsync();
   if (!available) throw new Error("Sharing is not available on this device");
-  await Sharing.shareAsync(path, { mimeType: "image/png" });
+  await Sharing.shareAsync(path, { mimeType: "image/png", dialogTitle: "Share your ThreadTile image" });
 }
 
 export async function saveCardToLibrary(canvasRef: CanvasRef): Promise<void> {

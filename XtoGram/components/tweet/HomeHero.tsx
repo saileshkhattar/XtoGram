@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Easing, ActivityIndicator, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Animated, ActivityIndicator, Pressable } from 'react-native';
 import { FontAwesome6, Feather } from '@expo/vector-icons';
 import TextField from '../ui/TextField';
 import Button from '../ui/Button';
@@ -18,30 +17,7 @@ type Props = {
 };
 
 export default function HomeHero({ url, onChangeUrl, error, loading, onSubmit, compact }: Props) {
-  const glowPulse = useRef(new Animated.Value(0)).current;
   const [badgeAnim, headlineAnim, subAnim, fieldAnim, btnAnim] = useFadeUpSequence(5);
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(glowPulse, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(glowPulse, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, []);
-
-  const glowOpacity = glowPulse.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.55] });
-  const glowScale = glowPulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.06] });
 
   if (compact) {
     return (
@@ -92,13 +68,6 @@ export default function HomeHero({ url, onChangeUrl, error, loading, onSubmit, c
       </Animated.View>
 
       <Animated.View style={[styles.btnWrap, btnAnim]}>
-        <Animated.View
-          style={[
-            styles.btnGlow,
-            { opacity: glowOpacity, transform: [{ scale: glowScale }] },
-          ]}
-          pointerEvents="none"
-        />
         <Button
           label={loading ? 'Fetching…' : compact ? 'Generate another' : 'Generate card'}
           onPress={onSubmit}
@@ -144,13 +113,11 @@ const styles = StyleSheet.create({
     color: Colors.TEXT_DIM,
   },
   headlineBright: {
-    color: Colors.TEXT_HIGH,
-    fontWeight: '800',
-    textShadowColor: Colors.GLOW_VIOLET,
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 18,
+    color: Colors.PRIMARY,
+    fontFamily: 'DMSansBold',
   },
   tagline: {
+    fontFamily: 'DMSans',
     fontSize: FontSize.body,
     color: Colors.TEXT_MED,
     lineHeight: 22,
@@ -167,14 +134,5 @@ const styles = StyleSheet.create({
   },
   btnWrap: {
     marginTop: Spacing.xs,
-  },
-  btnGlow: {
-    position: 'absolute',
-    top: -14,
-    left: '10%',
-    right: '10%',
-    height: 60,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.GLOW_VIOLET,
   },
 });

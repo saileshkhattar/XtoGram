@@ -21,7 +21,13 @@ function getRequiredEnv(key: (typeof required)[number]): string {
   return process.env[key] as string;
 }
 
+const dailyFetchLimit = Number(process.env.DAILY_FETCH_LIMIT ?? 50);
+if (!Number.isSafeInteger(dailyFetchLimit) || dailyFetchLimit < 1) {
+  throw new Error("DAILY_FETCH_LIMIT must be a positive integer");
+}
+
 export const env = {
+  dailyFetchLimit,
   port: Number(process.env.PORT || 3000),
   mongoUri: getRequiredEnv("MONGO_URI"),
   jwtAccessSecret: getRequiredEnv("JWT_ACCESS_SECRET"),

@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import { useGoogleAuth } from '../../hooks/useGoogleAuth';
 import { TouchableOpacity, Text, Image, StyleSheet, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Radius, FontSize } from '../../constants/theme';
@@ -11,12 +13,10 @@ const GOOGLE_GREEN = '#34A853';
 const GOOGLE_YELLOW = '#FBBC05';
 const GOOGLE_RED = '#EA4335';
 
-type Props = {
-  onPress: () => void;
-};
-
-export default function GoogleButton({ onPress }: Props) {
+export default function GoogleButton() {
+  const onPress = useGoogleAuth();
   const { scale, onPressIn, onPressOut } = usePressScale();
+  if (Platform.OS !== 'android') return null;
 
   return (
     <TouchableOpacity

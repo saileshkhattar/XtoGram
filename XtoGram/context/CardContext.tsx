@@ -168,8 +168,7 @@ function applyDefault(c: ConversationResponse, targetShape: TweetType) {
       setCardBackgroundImageUri(undefined);
       setBackgroundImageBlur(0);
       setCardBackgroundImageBlur(0);
-      setTransparentCard(false);
-      setFrameEnabled(true);
+      setFrame({ enabled: true, transparent: true });
       setSelectedElementId(null);
     }
 }
@@ -233,8 +232,13 @@ const setConversation = (c: ConversationResponse | null) => {
   const [cardBackgroundImageUri, setCardBackgroundImageUri] = useState<string | undefined>();
   const [backgroundImageBlur, setBackgroundImageBlur] = useState(0);
   const [cardBackgroundImageBlur, setCardBackgroundImageBlur] = useState(0);
-  const [transparentCard, setTransparentCard] = useState(false);
-  const [frameEnabled, setFrameEnabled] = useState(true);
+  const [{ enabled: frameEnabled, transparent: transparentCard }, setFrame] = useState({ enabled: true, transparent: true });
+  const setTransparentCard = useCallback((transparent: boolean) => {
+    setFrame(frame => ({ ...frame, transparent }));
+  }, []);
+  const setFrameEnabled = useCallback((enabled: boolean) => {
+    setFrame(frame => frame.enabled === enabled ? frame : { enabled, transparent: enabled });
+  }, []);
   const [cardRadiusOverride, setCardRadiusOverride] = useState<number | undefined>(undefined);
   const cardRadius = cardRadiusOverride ?? (frameEnabled ? 24 : 0);
 
@@ -319,8 +323,7 @@ const setConversation = (c: ConversationResponse | null) => {
     setCardPadding(snapshot.cardPadding);
     setBackgroundImageBlur(snapshot.backgroundImageBlur);
     setCardBackgroundImageBlur(snapshot.cardBackgroundImageBlur);
-    setFrameEnabled(snapshot.frameEnabled);
-    setTransparentCard(snapshot.transparentCard ?? false);
+    setFrame({ enabled: snapshot.frameEnabled, transparent: snapshot.transparentCard ?? false });
     // Photo library URIs belong to a device and are intentionally not saved.
     setBackgroundImageUri(undefined);
     setCardBackgroundImageUri(undefined);
@@ -336,7 +339,7 @@ const setConversation = (c: ConversationResponse | null) => {
     || cardPadding !== PADDING
     || backgroundImageBlur !== 0
     || cardBackgroundImageBlur !== 0
-    || transparentCard
+    || (!isMulti && !transparentCard)
     || !frameEnabled;
 
   return (

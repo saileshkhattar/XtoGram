@@ -39,6 +39,7 @@ export type EditSheetHandle = {
 };
 
 type Props = {
+  placement?: import('../CardResult').FramePlacement;
   library: ReturnType<typeof import('../../../hooks/useUserTemplates').useUserTemplates>;
   onSheetReady: () => void;
   workspaceHeight: number;
@@ -77,7 +78,7 @@ export const EditSheet = forwardRef<EditSheetHandle, Props>(function EditSheet(
     template,
     library, onSheetReady,
     workspaceHeight,
-    frameRatio,
+    frameRatio, placement,
     selectedTemplateId,
     onSelectTemplate,
     backgroundColor,
@@ -284,7 +285,7 @@ useEffect(() => {
         {isMulti && pages.length > 0 ? (
         <DockedPagesPreview pages={pages} template={template} pageColor={pageColor} maxHeight={dockedPreviewMaxHeight} />
       ) : (
-        <DockedCardPreview frameRatio={frameRatio} tweet={tweet} template={template} cardColorOverride={cardColor} cardRadius={cardRadius} cardPadding={cardPadding} cardBackgroundImageUri={cardBackgroundImageUri} backgroundColor={backgroundColor} backgroundImageUri={backgroundImageUri} backgroundImageBlur={backgroundImageBlur} cardBackgroundImageBlur={cardBackgroundImageBlur} maxHeight={dockedPreviewMaxHeight} />
+        <DockedCardPreview placement={placement} frameRatio={frameRatio} tweet={tweet} template={template} cardColorOverride={cardColor} cardRadius={cardRadius} cardPadding={cardPadding} cardBackgroundImageUri={cardBackgroundImageUri} backgroundColor={backgroundColor} backgroundImageUri={backgroundImageUri} backgroundImageBlur={backgroundImageBlur} cardBackgroundImageBlur={cardBackgroundImageBlur} maxHeight={dockedPreviewMaxHeight} />
       )}
       </View>}
     </Animated.View>

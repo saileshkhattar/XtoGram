@@ -21,7 +21,11 @@ export type CardResultHandle = {
   getExportImage: () => Promise<SkImage>;
 };
 
+export type FramePlacement = { x: number; y: number; scale: number; rotation: number };
+export const FRAME_CONTENT_WIDTH = 0.9;
+
 type Props = {
+  onPlacementChange?: (placement: FramePlacement) => void;
   tweet: Tweet;
   onFrameRatioChange: (ratio: number) => void;
   previewWidth: number;
@@ -51,12 +55,13 @@ const PRESET_RATIOS: Record<Exclude<FramePreset, 'custom'>, number> = {
 
 const EXPORT_SHORT_SIDE = 1080;
 const PREVIEW_GAP_HEIGHT = Spacing.md * 2;
-const SINGLE_CARD_RADIUS = 0;
+
 
 const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
   {
     tweet,
     previewWidth,
+    onPlacementChange,
     onFrameRatioChange,
     availableHeight,
     template = darkClassicTemplate,
@@ -113,7 +118,7 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
   const frameWidth = width;
   const frameHeight = frameWidth / frameRatio;
   const initialFrameScale = cardHeight
-    ? Math.min(frameWidth / width, frameHeight / scaledCardHeight)
+    ? Math.min(FRAME_CONTENT_WIDTH, frameHeight / scaledCardHeight)
     : 1;
 
   useImperativeHandle(
@@ -176,7 +181,7 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
   }, [backgroundImageUri]);
 
   const cardOnly = (
-    <View style={{ width, height: scaledCardHeight, overflow: 'hidden', borderRadius: SINGLE_CARD_RADIUS }}>
+    <View style={{ width, height: scaledCardHeight, overflow: 'hidden', borderRadius: cardRadius * previewScale }}>
       <View
         style={{
           width: CARD_WIDTH,
@@ -188,7 +193,7 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
           tweet={tweet}
           template={template}
           cardColorOverride={cardColorOverride}
-          cardRadius={SINGLE_CARD_RADIUS}
+          cardRadius={cardRadius}
           cardPadding={cardPadding}
           cardBackgroundImageUri={cardBackgroundImageUri}
           cardBackgroundImageBlur={cardBackgroundImageBlur}
@@ -214,6 +219,7 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
       backgroundImageBlur={backgroundImageBlur}
       minScale={0.05}
       initial={{ scale: initialFrameScale }}
+      onChange={t => onPlacementChange?.({ x: t.translateX / frameWidth, y: t.translateY / frameHeight, scale: t.scale, rotation: t.rotation })}
       panMinPointers={1}
     >
       {cardOnly}
@@ -229,8 +235,10 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
   useEffect(() => {
     if (!showBackground || !cardHeight) return;
     transformRef.current?.setScale(initialFrameScale);
+    const t = transformRef.current?.getSnapshot();
+    if (t) onPlacementChange?.({ x: t.translateX / frameWidth, y: t.translateY / frameHeight, scale: t.scale, rotation: t.rotation });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showBackground, preset, customWidth, customHeight, initialFrameScale]);
+  }, [showBackground, preset, customWidth, customHeight, initialFrameScale, frameWidth, frameHeight]);
 
   /* Instagram-preview feature — deferred.
   const igFrameHeight = previewWidth / PRESET_RATIOS[instagramPreset];
@@ -291,7 +299,7 @@ const CardResult = forwardRef<CardResultHandle, Props>(function CardResult(
           },
         ]}
       >
-        <View style={[styles.previewContent, { borderRadius: showBackground ? PREVIEW_RADIUS : 0 }]}>{displayed}<PreviewOutline radius={showBackground ? PREVIEW_RADIUS : 0} /></View>
+        <View style={[styles.previewContent, { borderRadius: showBackground ? PREVIEW_RADIUS : cardRadius * previewScale }]}>{displayed}<PreviewOutline radius={showBackground ? PREVIEW_RADIUS : cardRadius * previewScale} /></View>
         {isRendering && (
           <View pointerEvents="none" style={styles.renderingOverlay}>
             <BlurView intensity={100} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />

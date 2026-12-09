@@ -1,25 +1,18 @@
 // app/landing.tsx
 import { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Easing } from 'react-native';
+import { View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, Animated, Easing } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome6, Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Spacing, Radius, FontSize } from '../constants/theme';
-import CroppedImage from '../utils/croppedmage';
 import ScatteredIcons from '../utils/scatteredIcons';
 import Button from '../components/ui/Button';
 import GoogleButton from '../components/ui/GoogleButton';
 import { useAuth } from '../context/AuthContext';
-import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { useToast } from '../context/ToastContext';
 
 export default function LandingScreen() {
-  const { loginWithGoogle, continueAsGuest } = useAuth();
-  const { promptAsync } = useGoogleAuth(async (idToken) => {
-    await loginWithGoogle(idToken);
-    router.replace('/(tabs)/home');
-  });
+  const { continueAsGuest } = useAuth();
 
   const heroOpacity = useRef(new Animated.Value(0)).current;
   const heroScale = useRef(new Animated.Value(0.92)).current;
@@ -70,11 +63,17 @@ export default function LandingScreen() {
       <ScatteredIcons fadeIn={scatterFade} />
 
       <SafeAreaView style={styles.safe}>
-        <View style={styles.container}>
+        <ScrollView contentContainerStyle={styles.container}>
           <Animated.View
             style={[styles.heroWrap, { opacity: heroOpacity, transform: [{ scale: heroScale }, { translateY: driftY }] }]}
           >
-            <CroppedImage source={require('../assets/App_Icon.png')} size={160} radius={Radius.full} />
+            <Image
+              accessible
+              accessibilityLabel="ThreadTile"
+              source={require('../assets/brand/threadtile-carousel.png')}
+              resizeMode="contain"
+              style={styles.artwork}
+            />
           </Animated.View>
 
           <View style={styles.textBlock}>
@@ -86,30 +85,19 @@ export default function LandingScreen() {
 
             <Animated.View style={fadeUp(headlineAnim)}>
               <Text style={styles.headline}>
-                <Text style={styles.headlineDim}>Effortless{'\n'}control with{'\n'}</Text>
-                <Text style={styles.headlineBright}>Xtogram</Text>
+                <Text style={styles.headlineDim}>Posts and threads{'\n'}</Text>
+                <Text style={styles.headlineBright}>ready to share</Text>
               </Text>
             </Animated.View>
 
             <Animated.Text style={[styles.tagline, fadeUp(subAnim)]}>
-              Turn tweets into stunning visual cards — ready to share anywhere.
+              Paste a link to turn your post or thread into shareable images.
             </Animated.Text>
           </View>
 
           <View style={styles.actions}>
             <Animated.View style={fadeUp(btn1)}>
-              <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/login')}>
-                <LinearGradient
-                  colors={[Colors.GLOW_MAGENTA, Colors.GLOW_ORANGE]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.btnPrimaryBorder}
-                >
-                  <View style={styles.btnPrimaryInner}>
-                    <Text style={styles.btnPrimaryText}>Log In</Text>
-                  </View>
-                </LinearGradient>
-              </TouchableOpacity>
+              <Button label="Log In" onPress={() => router.push('/login')} />
             </Animated.View>
 
             <Animated.View style={fadeUp(btn2)}>
@@ -117,7 +105,7 @@ export default function LandingScreen() {
             </Animated.View>
 
             <Animated.View style={fadeUp(btn3)}>
-              <GoogleButton onPress={() => promptAsync()} />
+              <GoogleButton />
             </Animated.View>
 
             <Animated.View style={fadeUp(btn4)}>
@@ -137,7 +125,7 @@ export default function LandingScreen() {
               </TouchableOpacity>
             </Animated.View>
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -146,8 +134,9 @@ export default function LandingScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.BG_BASE },
   safe: { flex: 1 },
-  container: { flex: 1, paddingHorizontal: Spacing.screen, justifyContent: 'space-between', paddingBottom: Spacing.xl, paddingTop: Spacing.lg },
-  heroWrap: { alignItems: 'center', justifyContent: 'center', height: 180 },
+  container: { flexGrow: 1, paddingHorizontal: Spacing.screen, justifyContent: 'space-between', paddingBottom: Spacing.xl, paddingTop: Spacing.lg },
+  heroWrap: { alignItems: 'center', justifyContent: 'center', height: 180, top: 16 },
+  artwork: { width: '100%', maxWidth: 360, aspectRatio: 1074 / 500 },
   textBlock: { alignItems: 'center', marginTop: -Spacing.md },
   badge: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.BORDER_SOFT,
@@ -155,17 +144,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md, paddingVertical: 8, marginBottom: Spacing.lg,
   },
   badgeArrow: { marginHorizontal: Spacing.sm },
-  headline: { fontSize: FontSize.display + 4, fontWeight: '700', textAlign: 'center', lineHeight: 42 },
+  headline: { fontSize: FontSize.display + 4, fontFamily: 'DMSansBold', textAlign: 'center', lineHeight: 42 },
   headlineDim: { color: Colors.TEXT_DIM },
   headlineBright: {
-    color: Colors.PRIMARY, fontWeight: '800',
-    textShadowColor: Colors.GLOW_VIOLET, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 20,
+    color: Colors.PRIMARY,
   },
-  tagline: { fontSize: FontSize.body, color: Colors.TEXT_MED, textAlign: 'center', lineHeight: 22, paddingHorizontal: Spacing.lg, marginTop: Spacing.md },
+  tagline: { fontFamily: 'DMSans', fontSize: FontSize.body, color: Colors.TEXT_MED, textAlign: 'center', lineHeight: 22, paddingHorizontal: Spacing.lg, marginTop: Spacing.md },
   actions: { gap: Spacing.sm },
-  btnPrimaryBorder: { borderRadius: Radius.sm, padding: 1.5 },
-  btnPrimaryInner: { backgroundColor: Colors.BG_BASE, borderRadius: Radius.sm, paddingVertical: 13, alignItems: 'center' },
-  btnPrimaryText: { color: Colors.TEXT_HIGH, fontSize: FontSize.label, fontWeight: '600' },
   guestLink: { alignItems: 'center', paddingVertical: 10 },
   guestLinkText: { color: Colors.TEXT_LOW, fontSize: FontSize.bodySmall, fontWeight: '500', textDecorationLine: 'underline' },
 });

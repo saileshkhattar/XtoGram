@@ -34,7 +34,7 @@ const variantStyles = {
     text: { color: Colors.TEXT_LOW },
   }),
   accent: StyleSheet.create({
-    container: { backgroundColor: Colors.PRIMARY_DIM, borderColor: Colors.GLOW_VIOLET },
-    text: { color: Colors.GLOW_VIOLET },
+    container: { backgroundColor: Colors.PRIMARY_DIM, borderColor: Colors.PRIMARY },
+    text: { color: Colors.PRIMARY },
   }),
 };

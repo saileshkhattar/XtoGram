@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 // app/verify-email.tsx
 import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Animated, TouchableOpacity } from 'react-native';
@@ -11,6 +12,7 @@ import { Colors, Spacing, FontSize } from '../constants/theme';
 
 export default function VerifyEmail() {
   const { email, token } = useLocalSearchParams<{ email?: string; token?: string }>();
+  const { reloadAccount } = useAuth();
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,7 +24,7 @@ export default function VerifyEmail() {
       (async () => {
         try {
           await apiFetch('/auth/verify-email/link', { method: 'POST', body: JSON.stringify({ token }) });
-          router.replace('/(tabs)/home');
+          try { await reloadAccount(); router.replace('/'); } catch { router.replace('/login'); }
         } catch (e: any) {
           setError(e.message || 'Verification failed');
         }
@@ -35,6 +37,7 @@ export default function VerifyEmail() {
     setLoading(true);
     try {
       await apiFetch('/auth/verify-email/otp', { method: 'POST', body: JSON.stringify({ email, otp }) });
+      await reloadAccount();
       router.replace('/(tabs)/home');
     } catch (e: any) {
       setError(e.message || 'Verification failed');
@@ -44,18 +47,22 @@ export default function VerifyEmail() {
   };
 
   const handleResend = async () => {
+    setError('');
     setResent(false);
     try {
       await apiFetch('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) });
       setResent(true);
-    } catch {
-      // stay silent — same reasoning as the backend's generic responses
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not resend code.");
     }
   };
 
   // If we arrived via the link, there's nothing to show — the effect
   // above handles everything and redirects automatically.
-  if (token) return null;
+  if (token) return <AuthScreenShell title="Verify Email" showBack={false}>
+    <Text style={error ? styles.error : styles.subtitle}>{error || 'Verifying your email...'}</Text>
+    {error ? <Button label="Back to login" onPress={() => router.replace('/login')} /> : null}
+  </AuthScreenShell>;
 
   return (
     <AuthScreenShell title="Verify Email" showBack={false}>

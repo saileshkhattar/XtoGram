@@ -52,8 +52,6 @@ export function TweetEditorModal({ node, initialPhoto, onClose }: { node: Tweet 
   const addPhotos = async () => {
     const room = MAX_PHOTOS - draft.media.length;
     if (room <= 0) { showToast(`Up to ${MAX_PHOTOS} photos per tweet.`); return; }
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) { showToast('Allow photo access to add photos.', 'error'); return; }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: room, quality: 1,
     });
