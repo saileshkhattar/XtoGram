@@ -21,7 +21,7 @@ const BASE_URL = "https://api.twitterapi.io/twitter";
 const CACHE_TTL_MINUTES = 30;
 const RETRY_DELAY_MS = 12000;
 
-const MAX_LIVE_CALLS_PER_REQUEST = 24;     // every real API attempt counts, retries included
+const MAX_LIVE_CALLS_PER_REQUEST = 8;      // every real API attempt counts, retries included
 const REQUEST_TIME_BUDGET_MS = 50_000;
 
 function inlineText(value: unknown): string {
