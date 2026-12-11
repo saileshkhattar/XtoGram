@@ -1,15 +1,17 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 export function useGoogleAuth() {
   const busy = useRef(false);
+  const [loading, setLoading] = useState(false);
   const { loginWithGoogle } = useAuth();
   const { showToast } = useToast();
-  return async () => {
+  const signIn = async () => {
     if (busy.current) return;
     busy.current = true;
+    setLoading(true);
     try {
       const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
       if (!webClientId) throw new Error('Google sign-in needs a Web client ID in the app configuration.');
@@ -26,6 +28,8 @@ export function useGoogleAuth() {
       showToast(error instanceof Error ? error.message : 'Google sign-in failed.', 'error');
     } finally {
       busy.current = false;
+      setLoading(false);
     }
   };
+  return { signIn, loading };
 }

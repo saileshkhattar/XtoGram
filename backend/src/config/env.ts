@@ -26,7 +26,11 @@ if (!Number.isSafeInteger(dailyFetchLimit) || dailyFetchLimit < 1) {
   throw new Error("DAILY_FETCH_LIMIT must be a positive integer");
 }
 
+const origin = process.env.PUBLIC_API_ORIGIN || process.env.RENDER_EXTERNAL_URL;
+if (origin && new URL(origin).protocol !== 'https:') throw new Error('Public API origin must use HTTPS');
+
 export const env = {
+  publicOrigin: origin ? new URL(origin).origin : undefined,
   dailyFetchLimit,
   port: Number(process.env.PORT || 3000),
   mongoUri: getRequiredEnv("MONGO_URI"),

@@ -1,3 +1,4 @@
+import { codeMessage } from '../services/email-template.js';
 import { randomToken, sha256 } from '../utils/hash.js';
 import express, { Router } from 'express';
 import { z } from 'zod';
@@ -44,7 +45,7 @@ router.post('/request', authRateLimiter, async (req, res, next) => {
         linkTokenHash: sha256(code), expiresAt: new Date(Date.now() + 900000) });
       const { error } = await resend.emails.send({ from: env.emailFrom, to: user.email,
         subject: 'Confirm deletion of your ThreadTile account',
-        text: `Your ThreadTile deletion code is ${code}. Enter it on the deletion page within 15 minutes. If you did not request deletion, ignore this email.` });
+        ...codeMessage('Confirm account deletion', 'Enter this code on the deletion page to permanently delete your account.', code, 15) });
       if (error) { res.status(503).send(page('Email delivery failed. Please try again later.')); return; }
     }
     res.send(page(confirmation));

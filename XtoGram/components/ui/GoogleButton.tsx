@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { ActivityIndicator, Platform } from 'react-native';
 import { useGoogleAuth } from '../../hooks/useGoogleAuth';
 import { TouchableOpacity, Text, Image, StyleSheet, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,14 +14,17 @@ const GOOGLE_YELLOW = '#FBBC05';
 const GOOGLE_RED = '#EA4335';
 
 export default function GoogleButton() {
-  const onPress = useGoogleAuth();
+  const { signIn, loading } = useGoogleAuth();
   const { scale, onPressIn, onPressOut } = usePressScale();
   if (Platform.OS !== 'android') return null;
 
   return (
     <TouchableOpacity
       activeOpacity={0.85}
-      onPress={onPress}
+      onPress={signIn}
+      disabled={loading}
+      accessibilityRole="button"
+      accessibilityState={{ busy: loading, disabled: loading }}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
     >
@@ -32,8 +35,8 @@ export default function GoogleButton() {
         style={styles.border}
       >
         <Animated.View style={[styles.inner, { transform: [{ scale }] }]}>
-          <Image source={{ uri: GOOGLE_LOGO_URI }} style={styles.logo} />
-          <Text style={styles.label}>Continue with Google</Text>
+          {loading ? <ActivityIndicator size="small" color={GOOGLE_BLUE} /> : <Image source={{ uri: GOOGLE_LOGO_URI }} style={styles.logo} />}
+          <Text style={styles.label}>{loading ? 'Signing in with Google…' : 'Continue with Google'}</Text>
         </Animated.View>
       </LinearGradient>
     </TouchableOpacity>
